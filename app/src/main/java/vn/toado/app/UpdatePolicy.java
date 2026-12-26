@@ -4,6 +4,7 @@ import java.util.concurrent.TimeUnit;
 
 final class UpdatePolicy {
     static final long INTERVAL = TimeUnit.HOURS.toMillis(6);
+    static final long OPEN_INTERVAL = TimeUnit.MINUTES.toMillis(5);
     static final long SNOOZE = TimeUnit.HOURS.toMillis(24);
     private static final long RETRY = TimeUnit.MINUTES.toMillis(30);
 
@@ -11,6 +12,14 @@ final class UpdatePolicy {
 
     static boolean due(long now, long checked, long attempted) {
         return elapsed(now, checked, INTERVAL) && elapsed(now, attempted, RETRY);
+    }
+
+    static boolean dueOnOpen(long now, long checked, long attempted) {
+        return elapsed(now, checked, OPEN_INTERVAL) && elapsed(now, attempted, OPEN_INTERVAL);
+    }
+
+    static boolean shouldPrompt(boolean visible, int available, int shown, boolean tracking) {
+        return visible && available != shown && !tracking;
     }
 
     private static boolean elapsed(long now, long previous, long interval) {

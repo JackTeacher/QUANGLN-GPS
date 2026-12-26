@@ -23,6 +23,8 @@ final class AppUpdates {
     private final Activity activity;
     private final UpdateMonitor monitor;
     private final PositionMap map;
+    private final DeviceLocation device;
+    private int shownCode;
     private final SharedPreferences.OnSharedPreferenceChangeListener changed;
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private boolean busy, manual, resumed;
@@ -30,7 +32,8 @@ final class AppUpdates {
     private AlertDialog dialog;
     private GitHubRelease offered;
 
-    AppUpdates(Activity activity, PositionMap map) {
+    AppUpdates(Activity activity, PositionMap map, DeviceLocation device) {
+        this.device = device;
         this.activity = activity;
         this.map = map;
         monitor = new UpdateMonitor(activity);
@@ -53,12 +56,30 @@ final class AppUpdates {
             activity.getIntent().setAction(null);
             if (offered == null) check(true);
         } else if (!busy && offered == null && (dialog == null || !dialog.isShowing())) {
-            if (monitor.due()) check(false);
-            else monitor.announce();
+            checkOnOpen();
         }
     }
 
     void pause() { resumed = false; }
+
+    void stop() { shownCode = 0; }
+
+    private void checkOnOpen() {
+        if (monitor.enabled()) check(false);
+        else monitor.announce();
+    }
+
+    private void automaticResult(GitHubRelease release) {
+        busy = false;
+        if (resumed && !activity.isFinishing() && !activity.isDestroyed()
+                && release != null && release.code == monitor.prefs.getInt("available", 0)
+                && UpdatePolicy.shouldPrompt(!monitor.badge().isEmpty(), release.code, shownCode,
+                        device.isTracking() || GpsService.active != null)) {
+            offer(release);
+        } else {
+            monitor.announce();
+        }
+    }
 
     private void display(Runnable action) {
         activity.runOnUiThread(() -> {
@@ -82,12 +103,10 @@ final class AppUpdates {
         if (manual) message("Đang kiểm tra GitHub…");
         worker.execute(() -> {
             try {
-                GitHubRelease release = monitor.fetch(userRequest);
+                GitHubRelease release = monitor.fetch(userRequest, true);
                 activity.runOnUiThread(() -> {
                     if (!manual) {
-                        // A foreground check can finish after the user switches apps.
-                        busy = false;
-                        monitor.announce();
+                        automaticResult(release);
                         return;
                     }
                     display(() -> {
@@ -101,9 +120,13 @@ final class AppUpdates {
                     });
                 });
             } catch (Exception error) {
-                display(() -> {
-                    busy = false;
-                    if (manual) message("Chưa kiểm tra được bản cập nhật. Hãy thử lại sau.");
+                GitHubRelease cached = userRequest ? null : monitor.cachedOffer();
+                activity.runOnUiThread(() -> {
+                    if (!manual) automaticResult(cached);
+                    else display(() -> {
+                        busy = false;
+                        message("Chưa kiểm tra được bản cập nhật. Hãy thử lại sau.");
+                    });
                 });
             }
         });
@@ -113,8 +136,9 @@ final class AppUpdates {
         long checked = monitor.prefs.getLong("checked", 0);
         String last = checked == 0 ? "Chưa kiểm tra thành công" : "Lần kiểm tra gần nhất · "
                 + DateUtils.formatDateTime(activity, checked, DateUtils.FORMAT_SHOW_DATE | DateUtils.FORMAT_SHOW_TIME);
-        String info = "Khi có mạng, ứng dụng kiểm tra GitHub khoảng 6 giờ một lần. "
-                + "Mỗi phiên bản chỉ báo một lần, trừ khi bạn hẹn nhắc lại. APK chỉ tải khi bạn chọn cập nhật."
+        String info = "Khi mở ứng dụng, bạn sẽ thấy bản mới ngay cả khi tắt thông báo Android. "
+                + "Ứng dụng kiểm tra GitHub khi mở, cách nhau ít nhất 5 phút, và chạy nền khoảng 6 giờ một lần. "
+                + "APK chỉ tải khi bạn chọn cập nhật."
                 + "\n\n" + last + "\nThông báo Android · " + (monitor.allowed() ? "Đã bật" : "Đang tắt");
         new AlertDialog.Builder(activity).setTitle("Thông báo cập nhật")
                 .setMessage(info)
@@ -122,8 +146,7 @@ final class AppUpdates {
                     boolean enable = !monitor.enabled();
                     monitor.prefs.edit().putBoolean("automatic", enable).apply();
                     monitor.schedule();
-                    if (enable && monitor.due()) check(false);
-                    else monitor.announce();
+                    checkOnOpen();
                     message(enable ? "Đã bật kiểm tra tự động." : "Bạn vẫn có thể kiểm tra thủ công.");
                 })
                 .setNeutralButton("Quyền thông báo", (d, w) -> {
@@ -139,6 +162,7 @@ final class AppUpdates {
     }
 
     private void offer(GitHubRelease release) {
+        shownCode = release.code;
         offered = release;
         monitor.acknowledge(release.code);
         View content = activity.getLayoutInflater().inflate(R.layout.update_offer, null);
@@ -153,6 +177,7 @@ final class AppUpdates {
         content.findViewById(R.id.update_later).setOnClickListener(v -> {
             dialog.dismiss();
             offered = null;
+            shownCode = 0;
             monitor.later(release.code);
             message("Sẽ nhắc lại trong lần kiểm tra sau 24 giờ nếu đang bật tự động.");
         });

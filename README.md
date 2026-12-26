@@ -8,6 +8,7 @@
 
 | Phiên bản | Mã Android | Trạng thái |
 | --- | --- | --- |
+| 1.5.5 | 19 | Tự hiện thông báo bản mới khi mở ứng dụng |
 | 1.5.4 | 18 | Theo dõi đúng chặng và kiểm tra làn trước lượt rẽ |
 | 1.5.3 | 17 | Danh mục địa điểm Việt Nam, sơ đồ làn và biểu tượng phương tiện |
 | 1.5.2 | 16 | Tìm vị trí mô phỏng, lớp giao thông 4D/5D, nền tối và logo LNQ |
@@ -69,9 +70,9 @@ Mở **Thiết lập → Cảnh báo tốc độ** trước khi đi. Mặc đị
 
 ## Thông báo cập nhật từ bản 1.1.1
 
-Ứng dụng kiểm tra GitHub Releases khi mở và theo lịch nền khoảng 6 giờ một lần khi có mạng. Android có thể lùi lịch để tiết kiệm pin. Chỉ thông tin phiên bản được kiểm tra tự động. Việc tải và cài APK cần bạn xác nhận.
+Từ bản 1.5.5, khi mở ứng dụng, nếu GitHub Releases có bản ổn định mới hơn bản đang cài, bạn sẽ thấy phiên bản, dung lượng và nội dung thay đổi. Bạn có thể tải APK, nhắc sau 24 giờ hoặc bỏ qua bản đó. Hộp thoại hoạt động cả khi Android chặn thông báo. Khi đang theo dõi GPS liên tục hoặc phát vị trí mô phỏng, ứng dụng tạm ẩn hộp thoại tự động. Bạn vẫn có thể dùng nút cập nhật trên bản đồ.
 
-Nếu cấp quyền thông báo, bạn sẽ nhận một thông báo im lặng cho mỗi phiên bản mới. Trên bản đồ cũng có nút cập nhật cạnh các danh mục tìm kiếm. Nhấn nút này để xem thay đổi, dung lượng và lựa chọn tải, nhắc lại trong lần kiểm tra sau 24 giờ hoặc bỏ qua phiên bản đó.
+Các lần kiểm tra tự động khi mở ứng dụng cách nhau ít nhất 5 phút. Nếu vừa kiểm tra hoặc mất kết nối, ứng dụng có thể hiện bản mới đã biết từ lần kiểm tra thành công gần nhất. Lịch nền khoảng 6 giờ một lần khi có mạng, tùy chế độ tiết kiệm pin của Android. Nếu có quyền, Android có thể gửi thông báo im lặng khi phát hiện bản mới trong nền. Việc tải và cài APK cần bạn xác nhận.
 
 Mở **Thiết lập → Thông báo cập nhật** để đổi chế độ tự động và quản lý quyền Android. **Thiết lập → Kiểm tra cập nhật** vẫn hoạt động khi đã tắt tự động, hẹn nhắc lại hoặc bỏ qua một phiên bản.
 

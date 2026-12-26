@@ -50,22 +50,37 @@ final class UpdateMonitor {
         }
     }
 
-    boolean due() {
-        return enabled() && UpdatePolicy.due(System.currentTimeMillis(),
-                prefs.getLong("checked", 0), prefs.getLong("attempted", 0));
+    private boolean due(boolean foreground) {
+        long now = System.currentTimeMillis();
+        long checked = prefs.getLong("checked", 0), attempted = prefs.getLong("attempted", 0);
+        return foreground ? UpdatePolicy.dueOnOpen(now, checked, attempted)
+                : UpdatePolicy.due(now, checked, attempted);
+    }
+
+    GitHubRelease cachedOffer() {
+        if (badge().isEmpty()) return null;
+        try {
+            GitHubRelease release = GitHubRelease.parse(prefs.getString("metadata", ""));
+            if (release.code == prefs.getInt("available", 0)) return release;
+        } catch (IOException | JSONException | NumberFormatException ignored) {
+            // Earlier versions saved only the badge. Keep it until a fresh check succeeds.
+        }
+        return null;
     }
 
     // Both callers run on worker threads. Serialize them so opening the app while
     // Android runs a periodic check cannot trigger a second automatic request.
     private static final Object FETCH_LOCK = new Object();
-    GitHubRelease fetch(boolean manual) throws IOException, JSONException, InterruptedException {
+    GitHubRelease fetch(boolean manual, boolean foreground) throws IOException, JSONException, InterruptedException {
         synchronized (FETCH_LOCK) {
             if (Thread.currentThread().isInterrupted()) throw new InterruptedException();
-            if (!manual && !due()) return null;
+            if (!manual && !enabled()) return null;
+            if (!manual && !due(foreground)) return foreground ? cachedOffer() : null;
             prefs.edit().putLong("attempted", System.currentTimeMillis()).apply();
             GitHubRelease release = GitHubRelease.latest();
             if (Thread.currentThread().isInterrupted()) throw new InterruptedException();
             prefs.edit().putLong("checked", System.currentTimeMillis())
+                    .putString("metadata", release.code > BuildConfig.VERSION_CODE ? release.metadata : null)
                     .putInt("available", release.code).putString("version", release.version).apply();
             return release;
         }

@@ -33,8 +33,10 @@ final class GitHubRelease {
     private final String url, digest;
     final long size;
     final String notes;
+    final String metadata;
 
-    private GitHubRelease(JSONObject asset, Matcher name, String body) throws JSONException {
+    private GitHubRelease(JSONObject asset, Matcher name, String body, String metadata) throws JSONException {
+        this.metadata = metadata;
         version = name.group(1);
         code = Integer.parseInt(name.group(2));
         url = "https://github.com/" + REPOSITORY + "/releases/download/v" + version + "/" + name.group();
@@ -53,24 +55,29 @@ final class GitHubRelease {
             StringBuilder body = new StringBuilder();
             String line;
             while ((line = reader.readLine()) != null) body.append(line);
-            JSONObject release = new JSONObject(body.toString());
-            if (release.optBoolean("draft") || release.optBoolean("prerelease"))
-                throw new IOException("Not a stable release");
-            JSONArray assets = release.getJSONArray("assets");
-            for (int i = 0; i < assets.length(); i++) {
-                JSONObject asset = assets.getJSONObject(i);
-                Matcher name = APK.matcher(asset.getString("name"));
-                if (name.matches() && "uploaded".equals(asset.getString("state"))
-                        && ("v" + name.group(1)).equals(release.getString("tag_name"))) {
-                    GitHubRelease result = new GitHubRelease(asset, name, release.optString("body", ""));
-                    if (result.size > 0 && result.size <= 100_000_000
-                            && result.digest.matches("sha256:[0-9a-f]{64}")) return result;
-                }
-            }
-            throw new IOException("Missing APK or digest");
+            return parse(body.toString());
         } finally {
             request.disconnect();
         }
+    }
+
+    // Cached release data follows the same validation rules as a network response.
+    static GitHubRelease parse(String metadata) throws IOException, JSONException {
+        JSONObject release = new JSONObject(metadata);
+        if (release.optBoolean("draft") || release.optBoolean("prerelease"))
+            throw new IOException("Not a stable release");
+        JSONArray assets = release.getJSONArray("assets");
+        for (int i = 0; i < assets.length(); i++) {
+            JSONObject asset = assets.getJSONObject(i);
+            Matcher name = APK.matcher(asset.getString("name"));
+            if (name.matches() && "uploaded".equals(asset.getString("state"))
+                    && ("v" + name.group(1)).equals(release.getString("tag_name"))) {
+                GitHubRelease result = new GitHubRelease(asset, name, release.optString("body", ""), metadata);
+                if (result.size > 0 && result.size <= 100_000_000
+                        && result.digest.matches("sha256:[0-9a-f]{64}")) return result;
+            }
+        }
+        throw new IOException("Missing APK or digest");
     }
 
     private static HttpURLConnection connect(String url) throws IOException {

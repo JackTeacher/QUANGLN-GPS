@@ -3,6 +3,12 @@
 Các phiên bản được xếp từ mới đến cũ. Mã Android (`versionCode`) dùng để xác định thứ tự cập nhật khi cài APK.
 Bạn có thể đối chiếu các bản đã phát hành tại [GitHub Releases](https://github.com/JackTeacher/QUANGLN-GPS/releases).
 
+## 1.5.5 — Mã Android 19
+
+- Tự hiện hộp thoại khi mở ứng dụng nếu GitHub có bản ổn định mới hơn. Xem phiên bản, dung lượng và thay đổi trong giao diện sáng hoặc tối, kể cả khi chưa cấp quyền thông báo Android.
+- Kiểm tra khi mở cách nhau ít nhất 5 phút và giữ lịch nền khoảng 6 giờ. Dùng lại thông tin bản mới đã lưu nếu vừa kiểm tra hoặc không kết nối được GitHub.
+- Tạm ẩn hộp thoại tự động khi đang theo dõi GPS liên tục hoặc phát vị trí mô phỏng. Giữ lựa chọn tắt tự động, nhắc sau 24 giờ và bỏ qua từng phiên bản. Chỉ tải APK khi người dùng chọn tải.
+
 ## 1.5.4 — Mã Android 18
 
 - Theo dõi tiến độ giữa các lần định vị để hạn chế nhảy chặng ở đường vòng, giao lộ lặp lại và đoạn đi trùng. Khi không phân biệt được nhánh hoặc phát hiện di chuyển ngược hướng tuyến, ứng dụng đề nghị tính lại.

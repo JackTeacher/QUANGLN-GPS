@@ -19,7 +19,7 @@ public final class UpdateJob extends JobService {
             Thread task = Thread.currentThread();
             boolean failed = false;
             try {
-                monitor.fetch(false);
+                monitor.fetch(false, false);
             } catch (InterruptedException stopped) {
                 return;
             } catch (IOException | JSONException | RuntimeException error) {

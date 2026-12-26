@@ -95,8 +95,8 @@ public class MainActivity extends Activity {
         setContentView(root);
         positionMap = new PositionMap(this, latitude, longitude, actualMap(), state, this::picked, this::mapAction);
         root.addView(positionMap, MATCH, MATCH);
-        updates = new AppUpdates(this, positionMap);
         device = new DeviceLocation(this, positionMap);
+        updates = new AppUpdates(this, positionMap, device);
         createSimulator();
         refreshPoint();
         showState();
@@ -620,6 +620,7 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onStop() {
+        updates.stop();
         if (GpsService.stateChanged == onSessionChange) GpsService.stateChanged = null;
         voice.stop();
         if (device.stop()) positionMap.locationError("Đã dừng định vị khi rời ứng dụng.");
