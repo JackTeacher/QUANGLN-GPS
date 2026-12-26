@@ -3,6 +3,16 @@
 Các phiên bản được xếp từ mới đến cũ. Mã Android (`versionCode`) dùng để xác định thứ tự cập nhật khi cài APK.
 Bạn có thể đối chiếu các bản đã phát hành tại [GitHub Releases](https://github.com/JackTeacher/QUANGLN-GPS/releases).
 
+## 1.1.1 — Mã Android 10
+
+### Thông báo cập nhật
+
+- Khi có mạng, ứng dụng kiểm tra bản phát hành chính thức trên GitHub khoảng 6 giờ một lần, kể cả khi không mở ứng dụng. Android có thể trì hoãn tác vụ nền.
+- Mỗi bản mới có một thông báo im lặng và nút cập nhật trên bản đồ. Nếu không cấp quyền thông báo, bạn vẫn thấy nút này trong ứng dụng.
+- Chạm để xem phiên bản, dung lượng APK và nội dung thay đổi. Chọn **Tải bản cập nhật**, **Nhắc sau 24 giờ** hoặc **Bỏ qua bản này**. Bản mới hơn vẫn được thông báo.
+- Vào **Thiết lập → Thông báo cập nhật** để bật, tắt kiểm tra tự động hoặc quản lý quyền thông báo. Bạn vẫn có thể kiểm tra thủ công bất cứ lúc nào.
+- Ứng dụng chỉ tải APK khi bạn chọn tải. Android yêu cầu xác nhận trước khi cài.
+
 ## 1.1.0 — Mã Android 9
 
 ### Tìm địa điểm và chỉ đường

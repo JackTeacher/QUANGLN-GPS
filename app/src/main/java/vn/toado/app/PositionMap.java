@@ -22,6 +22,7 @@ final class PositionMap extends WebView {
     private final Listener listener;
     private final java.util.function.Consumer<String> action;
     private boolean mocking;
+    private String updateVersion = "";
     private double latitude, longitude, centerLat, centerLon, zoom;
     private String mapStyle;
     private boolean ready;
@@ -84,6 +85,7 @@ final class PositionMap extends WebView {
                 evaluateJavascript("window.startMap(" + latitude + "," + longitude + "," + centerLat
                         + "," + centerLon + "," + zoom + "," + JSONObject.quote(mapStyle) + "," + threeD + ")", null);
                 evaluateJavascript("window.initExplore(" + latitude + "," + longitude + "," + mocking + ")", null);
+                updateBadge(updateVersion);
             }
         });
         addJavascriptInterface(new Bridge(), "PointPicker");
@@ -114,6 +116,11 @@ final class PositionMap extends WebView {
                 zoom = level;
             });
         }
+    }
+
+    void updateBadge(String version) {
+        updateVersion = version;
+        if (ready) evaluateJavascript("window.setUpdateBadge(" + JSONObject.quote(version) + ")", null);
     }
 
     void mockState(boolean active) {

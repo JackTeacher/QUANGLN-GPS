@@ -55,7 +55,6 @@ public class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
-        updates = new AppUpdates(this);
         prefs = getSharedPreferences("point", MODE_PRIVATE);
         String savedMap = prefs.getString("mapStyle", MAP_STYLES[0]);
         for (int i = 0; i < MAP_STYLES.length; i++) {
@@ -85,10 +84,17 @@ public class MainActivity extends Activity {
         setContentView(root);
         positionMap = new PositionMap(this, latitude, longitude, MAP_STYLES[mapIndex], state, this::setPoint, this::mapAction);
         root.addView(positionMap, MATCH, MATCH);
+        updates = new AppUpdates(this, positionMap);
         device = new DeviceLocation(this, positionMap);
         createSimulator();
         refreshPoint();
         showState();
+        if (state == null && !UpdateMonitor.OPEN.equals(getIntent().getAction())) askNotificationsOnce();
+    }
+
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
     }
 
     private void createSimulator() {
@@ -128,6 +134,7 @@ public class MainActivity extends Activity {
     private void mapAction(String action) {
         switch (action) {
             case "settings": showSettings(); break;
+            case "update": updates.check(true); break;
             case "layers": chooseMap(); break;
             case "coordinates": editPoint(); break;
             case "mock": showState(); simulator.show(); break;
@@ -246,13 +253,14 @@ public class MainActivity extends Activity {
 
     private void showSettings() {
         String[] options = {getString(R.string.gps_guide), getString(R.string.check_updates),
-                getString(R.string.about)};
+                "Thông báo cập nhật", getString(R.string.about)};
         new AlertDialog.Builder(this).setTitle(R.string.settings)
                 .setItems(options, (dialog, which) -> {
                     switch (which) {
                         case 0: guide(); break;
                         case 1: updates.check(true); break;
-                        case 2: showAbout(); break;
+                        case 2: updates.settings(); break;
+                        case 3: showAbout(); break;
                     }
                 })
                 .setNegativeButton(R.string.close, null).show();
@@ -350,6 +358,10 @@ public class MainActivity extends Activity {
             showState();
             return;
         }
+        askNotificationsOnce();
+    }
+
+    private void askNotificationsOnce() {
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
                 != PackageManager.PERMISSION_GRANTED && !prefs.getBoolean("askedNotifications", false)) {
             prefs.edit().putBoolean("askedNotifications", true).apply();

@@ -3,6 +3,10 @@
     <string name="settings">Thiết lập</string>
     <string name="gps_guide">Hướng dẫn giả lập GPS</string>
     <string name="check_updates">Kiểm tra cập nhật</string>
+    <string name="update_download">Tải bản cập nhật</string>
+    <string name="update_later">Nhắc sau 24 giờ</string>
+    <string name="update_skip">Bỏ qua bản này</string>
+    <string name="update_summary">v%1$s → v%2$s  ·  %3$s</string>
     <string name="about">Thông tin ứng dụng</string>
     <string name="about_version">Phiên bản %1$s</string>
     <string name="about_description">Tìm địa điểm, xem chỉ đường và cảnh báo giao thông. Bạn cũng có thể giả lập GPS cố định hoặc theo bước chân.</string>

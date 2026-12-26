@@ -550,6 +550,13 @@ window.initExplore = (lat,lon,active) => {
 $('search').onclick=()=>search(picking);
 $('layers').onclick=()=>PointPicker.action('layers');
 $('gear').onclick=()=>PointPicker.action('settings');
+$('update').onclick=()=>PointPicker.action('update');
+window.setUpdateBadge = version => {
+    const button=$('update');
+    button.hidden=!version;
+    button.textContent=version ? 'Cập nhật v'+version : '';
+    $('gear').classList.toggle('has-update',!!version);
+};
 $('locate').onclick=()=>locate('center');
 $('mock').onclick=()=>PointPicker.action('mock');
 $('fines').onclick=fines;

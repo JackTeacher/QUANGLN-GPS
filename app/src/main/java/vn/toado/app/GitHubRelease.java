@@ -31,14 +31,18 @@ final class GitHubRelease {
     final String version;
     final int code;
     private final String url, digest;
-    private final long size;
+    final long size;
+    final String notes;
 
-    private GitHubRelease(JSONObject asset, Matcher name) throws JSONException {
+    private GitHubRelease(JSONObject asset, Matcher name, String body) throws JSONException {
         version = name.group(1);
         code = Integer.parseInt(name.group(2));
         url = "https://github.com/" + REPOSITORY + "/releases/download/v" + version + "/" + name.group();
         digest = asset.getString("digest");
         size = asset.getLong("size");
+        String plain = body.replaceAll("(?m)^#{1,6} +", "").replace("**", "")
+                .replaceAll("\\[([^\\]]+)\\]\\([^)]+\\)", "$1").trim();
+        notes = plain.length() > 1200 ? plain.substring(0, 1200) + "…" : plain;
     }
 
     static GitHubRelease latest() throws IOException, JSONException {
@@ -50,13 +54,15 @@ final class GitHubRelease {
             String line;
             while ((line = reader.readLine()) != null) body.append(line);
             JSONObject release = new JSONObject(body.toString());
+            if (release.optBoolean("draft") || release.optBoolean("prerelease"))
+                throw new IOException("Not a stable release");
             JSONArray assets = release.getJSONArray("assets");
             for (int i = 0; i < assets.length(); i++) {
                 JSONObject asset = assets.getJSONObject(i);
                 Matcher name = APK.matcher(asset.getString("name"));
                 if (name.matches() && "uploaded".equals(asset.getString("state"))
                         && ("v" + name.group(1)).equals(release.getString("tag_name"))) {
-                    GitHubRelease result = new GitHubRelease(asset, name);
+                    GitHubRelease result = new GitHubRelease(asset, name, release.optString("body", ""));
                     if (result.size > 0 && result.size <= 100_000_000
                             && result.digest.matches("sha256:[0-9a-f]{64}")) return result;
                 }

@@ -14,7 +14,15 @@
 
 Nhánh `main` có thể có tính năng mới hơn APK công khai. Các bản trước 1.0.2 chưa có lịch sử mã nguồn trong kho này.
 
-## Sử dụng bản 1.1.0
+## Thông báo cập nhật từ bản 1.1.1
+
+Ứng dụng kiểm tra GitHub Releases khi mở và theo lịch nền khoảng 6 giờ một lần khi có mạng. Android có thể lùi lịch để tiết kiệm pin. Chỉ thông tin phiên bản được kiểm tra tự động. Việc tải và cài APK cần bạn xác nhận.
+
+Nếu cấp quyền thông báo, bạn sẽ nhận một thông báo im lặng cho mỗi phiên bản mới. Trên bản đồ cũng có nút cập nhật cạnh các danh mục tìm kiếm. Nhấn nút này để xem thay đổi, dung lượng và lựa chọn tải, nhắc lại trong lần kiểm tra sau 24 giờ hoặc bỏ qua phiên bản đó.
+
+Mở **Thiết lập → Thông báo cập nhật** để đổi chế độ tự động và quản lý quyền Android. **Thiết lập → Kiểm tra cập nhật** vẫn hoạt động khi đã tắt tự động, hẹn nhắc lại hoặc bỏ qua một phiên bản.
+
+## Bản đồ và chỉ đường từ bản 1.1.0
 
 1. Gõ tên hoặc địa chỉ vào thanh tìm kiếm, chọn một danh mục quanh ghim hoặc chạm lên bản đồ. Dùng biểu tượng đánh dấu để lưu một địa điểm.
 2. Chọn **Chỉ đường**, sau đó chọn ô tô hoặc đi bộ và điểm xuất phát. **Các bước** hiển thị hướng dẫn từng chặng. **Dẫn đường** cập nhật theo vị trí thật khi ứng dụng đang mở.
