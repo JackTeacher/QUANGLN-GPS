@@ -8,6 +8,7 @@
 
 | Phiên bản | Mã Android | Trạng thái |
 | --- | --- | --- |
+| 1.5.4 | 18 | Theo dõi đúng chặng và kiểm tra làn trước lượt rẽ |
 | 1.5.3 | 17 | Danh mục địa điểm Việt Nam, sơ đồ làn và biểu tượng phương tiện |
 | 1.5.2 | 16 | Tìm vị trí mô phỏng, lớp giao thông 4D/5D, nền tối và logo LNQ |
 | 1.5.1 | 15 | Mô phỏng vị trí trong ứng dụng bằng ghim và cảm biến |
@@ -22,6 +23,14 @@
 | [1.0.0](https://github.com/JackTeacher/QUANGLN-GPS/releases/tag/v1.0.0) | 6 | Bản OTA đầu tiên trên GitHub |
 
 Nhánh `main` có thể có tính năng mới hơn APK công khai. Các bản trước 1.0.2 chưa có lịch sử mã nguồn trong kho này.
+
+## Kiểm tra tuyến và làn từ bản 1.5.4
+
+Khi đi qua cùng một giao lộ nhiều lần, ứng dụng đối chiếu vị trí mới với tiến độ gần nhất. Nếu vị trí không khớp, hãy kiểm tra điểm đi và tuyến trước khi chọn **Tính lại tuyến**. Ứng dụng thông báo khi đầu hoặc cuối tuyến cách điểm đã chọn hơn 30 m và loại phương án lệch quá 300 m. Đây là các ngưỡng xử lý của ứng dụng.
+
+Khi lái ô tô, bảng **Làn theo tuyến** có thể xuất hiện trong khoảng 10–180 m trước lượt rẽ. Nền xanh sáng đánh dấu những làn mà [OSRM](https://project-osrm.org/docs/v5.24.0/api/#lane-object) trả về là phù hợp với thao tác sắp tới. Ứng dụng yêu cầu GPS báo sai số tối đa 10 m, khoảng cách tới tuyến tối đa 6 m và đoạn đường trên máy có số làn theo chiều đi khớp. Các mũi tên thường chỉ mô tả hướng được ghi trên bản đồ. Ứng dụng không xác định làn thực tế của xe. Luôn theo hướng dẫn tại chỗ.
+
+Chạy `node tests/guidance.test.js` để kiểm tra các trường hợp giao lộ lặp lại, sai hướng, lệch tuyến và thông tin làn không khớp.
 
 ## Địa điểm và làn đường từ bản 1.5.3
 

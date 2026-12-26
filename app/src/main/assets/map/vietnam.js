@@ -162,24 +162,32 @@ const Vietnam = (()=>{
     }
     // Suppress hints at ambiguous parallel roads, junctions or a poor route match.
     function hint(roads,turn,line) {
-        if (!turn.at || turn.gap>10) return null;
-        const a=geo.at(line,turn.along-5),b=geo.at(line,turn.along+5);
+        if (!turn.at || turn.ambiguous || turn.off || !(turn.gap<=6) || turn.next<8) return null;
+        const a=geo.at(line,turn.along-9),b=geo.at(line,turn.along+9);
         const matches=[];
         for (const road of roads) {
             const pos=geo.project(turn.at,road.line);
-            if (pos.gap>7 || geo.project(a,road.line).gap>7 || geo.project(b,road.line).gap>7) continue;
+            if (pos.gap>8) continue;
+            const before=geo.project(a,road.line),after=geo.project(b,road.line);
+            if (before.gap>8 || after.gap>8) continue;
             const start=geo.at(road.line,pos.along-6),end=geo.at(road.line,pos.along+6);
             if (geo.distance(start,end)<5) continue;
             const diff=Math.abs((geo.heading(a,b)-geo.heading(start,end)+540)%360-180);
             if (diff>20 && diff<160) continue;
+            if (pos.gap>4 || before.gap>5 || after.gap>5) return null;
             const reverse=diff>90;
             const count=reverse?road.b:road.f;
-            if (!count && (road.f || road.b)) continue;
-            const text=reverse?road.backward:road.forward;
-            matches.push({count:count || road.count,total:!count,arrows:text?arrows(text):[]});
+            if (!count && (road.f || road.b)) return null;
+            const text=road.unmarked?'':reverse?road.backward:road.forward;
+            matches.push({count:count || road.count,total:!count,unmarked:!!road.unmarked,arrows:text?arrows(text):[]});
         }
         return matches.length===1?matches[0]:null;
     }
-    return {sections,names,icons,colors,hint,repository,lookup,places,segments,laneShapes,laneInfo,arrows};
+    function agrees(hint,lanes) {
+        if (!hint || !lanes || hint.unmarked || hint.total || hint.count!==lanes.length) return false;
+        return hint.arrows.every((text,i)=>text==='·' ||
+            [...text].sort().join('')===[...lanes[i].text].sort().join(''));
+    }
+    return {sections,names,icons,colors,hint,agrees,repository,lookup,places,segments,laneShapes,laneInfo,arrows};
 })();
 if (typeof module!=='undefined') module.exports=Vietnam;

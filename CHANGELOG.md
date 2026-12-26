@@ -3,6 +3,13 @@
 Các phiên bản được xếp từ mới đến cũ. Mã Android (`versionCode`) dùng để xác định thứ tự cập nhật khi cài APK.
 Bạn có thể đối chiếu các bản đã phát hành tại [GitHub Releases](https://github.com/JackTeacher/QUANGLN-GPS/releases).
 
+## 1.5.4 — Mã Android 18
+
+- Theo dõi tiến độ giữa các lần định vị để hạn chế nhảy chặng ở đường vòng, giao lộ lặp lại và đoạn đi trùng. Khi không phân biệt được nhánh hoặc phát hiện di chuyển ngược hướng tuyến, ứng dụng đề nghị tính lại.
+- Đối chiếu điểm rẽ với hình tuyến. Bỏ hướng mặc định sang phải khi dữ liệu chỗ phân nhánh thiếu hướng.
+- Với ô tô, có thể tô sáng các làn phù hợp trước lượt rẽ khi OSRM cung cấp dữ liệu, GPS đủ rõ và thông tin làn trên máy khớp. Ẩn gợi ý khi có nhiều đoạn song song cùng khớp hoặc dữ liệu mâu thuẫn.
+- Báo nếu đầu hoặc cuối tuyến cách điểm chọn hơn 30 m, bỏ phương án lệch quá 300 m. Giữ lại các tuyến khác hình dạng dù trùng quãng đường và thời gian.
+
 ## 1.5.3 — Mã Android 17
 
 - Bổ sung 38 loại địa điểm thuộc bốn nhóm ăn uống, hoạt động, mua sắm và dịch vụ. Chọn **Danh mục** để xem các điểm gần tâm bản đồ, ghim hoặc vị trí mô phỏng theo khoảng cách thẳng.

@@ -356,3 +356,10 @@ form button { width:48px; color:white; background:var(--pine); }
 #panel .catalogTabs + h3,#panel .catalogGrid + h3 { margin:16px 0 10px; font-size:16px; }
 #panel .catalogGrid button { border-radius:23px; }
 #viewport.routing #modes { top:74px; }
+.junctionLanes { margin-top:5px; padding:6px 10px; border-radius:14px; background:#153e45;
+    width:fit-content; max-width:100%; color:white; box-shadow:var(--shadow); }
+.junctionLanes span { display:block; font-size:12px; font-weight:500; }
+.laneOptions { display:flex; gap:3px; margin-top:3px; }
+.laneOptions b { display:grid; place-items:center; flex:1; padding:2px 5px; font-size:16px; color:#b9cdcf; border-radius:6px; }
+.laneOptions .suitable { background:#86f3ce; color:#082d2b; border-bottom:3px solid white; }
+@media(max-height:500px) { .junctionLanes { display:none; } }

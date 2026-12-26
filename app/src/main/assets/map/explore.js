@@ -605,6 +605,14 @@ function chooseRoute(start, chosen) {
     render();
     atlas.route(route.line,true);
     drawBadges([]);
+    const snap=endpointNote(route);
+    if (snap) toast(snap,6500);
+}
+function endpointNote(r) {
+    const notes=[];
+    if (r.startGap>30) notes.push('Đầu tuyến cách điểm đi '+km(r.startGap));
+    if (r.endGap>30) notes.push('Cuối tuyến cách đích '+km(r.endGap));
+    return notes.join(' · ');
 }
 function routeList() {
     dialog('So sánh tuyến');
@@ -633,7 +641,7 @@ async function plan(start) {
         try {
             const json=await query(Trips.url(mode,start.point,selected.point,priority,provider));
             if (id!==panelID) return;
-            const list=Trips.parse(json,provider,mode,priority);
+            const list=Trips.parse(json,provider,mode,priority,start.point,selected.point);
             alternatives=list;
             routeStatus=preferences[priority]+' · '+provider+' / OpenStreetMap'+
                 (Trips.motor(mode)?' · Chưa xét ùn tắc.':'');
@@ -652,6 +660,7 @@ async function plan(start) {
 function steps() {
     dialog('Hướng dẫn từng chặng');
     note(Trips.modes[route.mode]+' · '+km(route.distance)+' · '+time(route.duration)+' · '+routeStatus);
+    if (endpointNote(route)) note(endpointNote(route));
     if (!tracking) panel.append(button('Xem thử dẫn đường','play',preview,'wide primary'));
     panel.append(button('Toàn tuyến','map',()=>{close(); window.pauseFollow(); atlas.route(route.line,true);},'wide'));
     route.steps.forEach((s,i)=>panel.append(row('route',(i+1)+'. '+s.title,'',()=>{
@@ -810,6 +819,7 @@ function startFix(mode) {
 function stopGPS() {
     if (tracking || pendingFix) PointPicker.action('stop');
     tracking=false; pendingFix=null; fix=null;
+    matchRoute=Roads.tracker();
     clearInterval(previewTimer); simFollowing=previewing=false;
     cancelAnimationFrame(motion); markerPoint=null; following=true;
     document.body.classList.remove('navigating');
@@ -839,7 +849,8 @@ window.locationFailed = text => {
     else { stopGPS(); render(); }
     toast(text,5500);
 };
-window.deviceFix = (lat,lon,speed,accuracy) => {
+let matchRoute=Roads.tracker();
+window.deviceFix = (lat,lon,speed,accuracy,previewAlong=null) => {
     if (!pendingFix && !tracking) return;
     const point=[lon,lat];
     if (!Roads.valid(point)) return;
@@ -854,7 +865,9 @@ window.deviceFix = (lat,lon,speed,accuracy) => {
         return;
     }
     tracking=true;
-    fix={point,speed,accuracy};
+    if (!Number.isFinite(accuracy) || accuracy<0) accuracy=999;
+    const turn=route && matchRoute(point,route,accuracy,performance.now(),previewAlong);
+    fix={point,speed,accuracy,turn};
     document.body.classList.toggle('navigating',!!route);
     if (mode==='follow') {
         atlas.user(null);
@@ -865,8 +878,7 @@ window.deviceFix = (lat,lon,speed,accuracy) => {
         render();
     }
     $('viewport').classList.add('live');
-    const turn=route && Roads.guidance(point,route);
-    const target=turn && turn.gap<Math.min(18,accuracy+7) ? turn.at : point;
+    const target=turn && turn.at && !turn.ambiguous && accuracy<=15 && turn.gap<=7 ? turn.at : point;
     glide(target,turn);
     clearTimeout(staleTimer);
     staleTimer=setTimeout(()=>{ if (tracking) {fix.speed=-1; fix.accuracy=999; guide(fix);} },6000);
@@ -940,7 +952,7 @@ function glide(point,turn) {
     const jump=!from || Roads.distance(from,point)>100;
     if (!jump && fix.speed<3 && Roads.distance(from,point)<Math.min(5,fix.accuracy*.6)) return;
     if (following) atlas.follow(point,jump);
-    const heading=turn && turn.at && turn.gap<22 ?
+    const heading=turn && turn.at && !turn.ambiguous && turn.gap<=7 && fix.accuracy<=15 ?
         Roads.heading(turn.at,Roads.at(route.line,turn.along+10)) :
         from && Roads.distance(from,point)>4 ? Roads.heading(from,point) : null;
     if (heading!=null) {
@@ -962,7 +974,7 @@ function preview() {
     function tick() {
         const d=Math.min(route.distance,pace*(performance.now()-started)/1000);
         const p=Roads.at(route.line,d);
-        window.deviceFix(p[1],p[0],d===route.distance?0:pace*3.6,4);
+        window.deviceFix(p[1],p[0],d===route.distance?0:pace*3.6,4,d);
         if (d===route.distance) { clearInterval(previewTimer); clearTimeout(staleTimer); }
     }
     previewTimer=setInterval(tick,1000);
@@ -971,7 +983,7 @@ function preview() {
 function arrow(step) {
     if (!step) return 'locate';
     if (step.kind==='arrive') return 'pin';
-    if (step.kind==='roundabout' || step.kind==='rotary') return 'route';
+    if (step.kind==='roundabout' || step.kind==='rotary' || (step.kind==='fork' && !step.modifier)) return 'route';
     const direction=step.modifier || '';
     return direction.includes('left')?'left':direction.includes('right')?'right':direction==='uturn'?'uturn':'straight';
 }
@@ -990,13 +1002,12 @@ function updateEta(turn,weak) {
     meter.hidden=!known;
     if (known) meter.firstChild.style.width=Math.max(0,Math.min(100,100*(1-left/route.distance)))+'%';
 }
-function guide({point,speed,accuracy}) {
+function guide({point,speed,accuracy,turn}) {
     const card=$('guide'), weak=accuracy>35;
     card.hidden=false;
     const fresh=alerts && Roads.distance(alertCenter,point)<1150;
     const data=fresh ? Roads.nearby(point,alerts) : [];
     const motor=!route || Trips.motor(route.mode);
-    const turn=route && Roads.guidance(point,route);
     const limit=motor && fresh ? (route ? Roads.limitOnRoute(route,turn,alerts,accuracy) : Roads.speedLimit(data,accuracy)) : null;
     const reading=monitor.update({speed,limit,accuracy,preview:previewing,sound:audioMode,now:performance.now()});
     const fast=reading.over>0;
@@ -1013,13 +1024,26 @@ function guide({point,speed,accuracy}) {
         const start={name:'Vị trí của tôi',point:fix.point}; mode=route.mode; stopGPS(); render(); plan(start);
     },'wide'));
     const parts=[banner];
-    if (good && turn.after) parts.push(pair('then',element('span','','Sau đó'),icon(arrow(turn.after)),
+    if (good && turn.after && !turn.ambiguous) parts.push(pair('then',element('span','','Sau đó'),icon(arrow(turn.after)),
         element('b','ellipsis',turn.after.title)));
-    if (good && motor && accuracy<=15) {
+    if (good && motor && accuracy<=10 && atlas.local.lanesEnabled()) {
         const hint=atlas.local.hint(turn,route.line);
-        if (hint) {
+        const lanes=Roads.approachingLanes(route,turn,accuracy);
+        if (Vietnam.agrees(hint,lanes)) {
+            const board=element('div','junctionLanes');
+            board.append(element('span','','Làn theo tuyến · '+km(turn.next)));
+            const strip=element('div','laneOptions');
+            for (const lane of lanes) {
+                const item=element('b',lane.valid?'suitable':'',lane.text);
+                item.setAttribute('aria-label',lane.text+(lane.valid?' · Phù hợp với tuyến':''));
+                strip.append(item);
+            }
+            board.append(strip);
+            if (parts.length>1) parts.pop();
+            parts.push(board);
+        } else if (hint) {
             const badge=element('div','laneHint',(hint.total?'Tổng ':'')+hint.count+' làn');
-            if (hint.arrows.length) {
+            if (!lanes && hint.arrows.length) {
                 const strip=element('div','laneStrip');
                 for (const arrow of hint.arrows) strip.append(element('b','',arrow));
                 badge.append(strip);

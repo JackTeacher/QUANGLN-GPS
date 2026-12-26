@@ -125,5 +125,5 @@ function localLayers(map,flat,traffic,preferences) {
     }
     map.on('moveend',()=>update());
     new MutationObserver(()=>update()).observe(document.getElementById('viewport'),{attributes:true,attributeFilter:['class']});
-    return {center,update,pick,hint:(turn,line)=>Vietnam.hint(roads,turn,line),filter:kind=>{filter=kind;update();},getFilter:()=>filter};
+    return {center,update,pick,lanesEnabled:()=>preferences.lanes,hint:(turn,line)=>Vietnam.hint(roads,turn,line),filter:kind=>{filter=kind;update();},getFilter:()=>filter};
 }

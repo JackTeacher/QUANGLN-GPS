@@ -83,7 +83,7 @@ const Trips = (() => {
         }
         return routes.sort((a,b)=>a.score-b.score || a.distance-b.distance || a.duration-b.duration);
     }
-    function parse(data, provider, mode, preference) {
+    function parse(data, provider, mode, preference, start, end) {
         const list=[];
         for (const raw of data.routes || []) {
             try {
@@ -91,7 +91,12 @@ const Trips = (() => {
                 if (r.line.length<2 || !r.line.every(geo.valid) || !r.steps.length ||
                     !r.steps.every(s=>geo.valid(s.point) && s.title && Number.isFinite(s.along) && s.length>=0) ||
                     !(r.duration>0 && r.distance>0)) continue;
-                if (list.some(x=>Math.abs(x.distance-r.distance)<1 && Math.abs(x.duration-r.duration)<1)) continue;
+                // Do not silently choose a disconnected road or a distant snap point.
+                r.startGap=start?geo.distance(start,r.line[0]):0;
+                r.endGap=end?geo.distance(end,r.line[r.line.length-1]):0;
+                if (r.startGap>300 || r.endGap>300) continue;
+                if (list.some(x=>x.line.length===r.line.length && x.line.every((p,i)=>
+                    p[0]===r.line[i][0] && p[1]===r.line[i][1]))) continue;
                 list.push({...r,mode,provider});
             } catch (_) { /* Ignore an incomplete alternative while preserving valid routes. */ }
         }
