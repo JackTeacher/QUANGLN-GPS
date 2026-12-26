@@ -8,11 +8,12 @@
 
 | Phiên bản | Mã Android | Trạng thái |
 | --- | --- | --- |
-| 1.5.0 | 14 | Bản đồ chi tiết, địa hình 4D và góc nhìn 5D |
-| 1.4.0 | 13 | Giọng Việt, cảnh báo vượt tốc độ và giao diện sáng tối |
-| 1.3.0 | 12 | Dữ liệu nội thành TP.HCM, dẫn đường và cảnh báo |
-| 1.2.0 | 11 | Tìm theo khoảng cách và chọn phương tiện |
-| 1.1.1 | 10 | Thông báo cập nhật tự động |
+| 1.5.1 | 15 | Mô phỏng vị trí trong ứng dụng bằng ghim và cảm biến |
+| [1.5.0](https://github.com/JackTeacher/QUANGLN-GPS/releases/tag/v1.5.0) | 14 | Bản đồ chi tiết, địa hình 4D và góc nhìn 5D |
+| [1.4.0](https://github.com/JackTeacher/QUANGLN-GPS/releases/tag/v1.4.0) | 13 | Giọng Việt, cảnh báo vượt tốc độ và giao diện sáng tối |
+| [1.3.0](https://github.com/JackTeacher/QUANGLN-GPS/releases/tag/v1.3.0) | 12 | Dữ liệu nội thành TP.HCM, dẫn đường và cảnh báo |
+| [1.2.0](https://github.com/JackTeacher/QUANGLN-GPS/releases/tag/v1.2.0) | 11 | Tìm theo khoảng cách và chọn phương tiện |
+| [1.1.1](https://github.com/JackTeacher/QUANGLN-GPS/releases/tag/v1.1.1) | 10 | Thông báo cập nhật tự động |
 | [1.1.0](https://github.com/JackTeacher/QUANGLN-GPS/releases/tag/v1.1.0) | 9 | Bản OTA có chỉ đường và cảnh báo |
 | 1.0.2 | 8 | Bản đầu tiên công khai mã nguồn |
 | 1.0.1 | 7 | APK xem trước trên máy tác giả |
@@ -81,12 +82,14 @@ Khi dẫn đường thật, nút loa cho phép bật tắt âm báo. Ứng dụn
 
 Mục **Giả lập GPS** giữ hai chế độ trước đây. Hãy dừng giả lập trước khi định vị thật. Khi giả lập đang chạy, chọn địa điểm mới sẽ đổi cả vị trí giả lập. Chỉ cần bật tùy chọn nhà phát triển nếu dùng tính năng giả lập.
 
-## Giả lập GPS trên bản OTA 1.0.0
+## Giả lập GPS từ bản 1.5.1
 
-1. Cài APK trên Android 8.0 trở lên. Trong **Tùy chọn nhà phát triển**, chọn **QUANGLN GPS** làm ứng dụng vị trí giả.
-2. Chọn **Tìm vị trí**, chạm hoặc kéo ghim trên bản đồ, hoặc nhập tọa độ.
-3. Chọn **Cố định** để giữ nguyên tọa độ hoặc **Theo bước chân** để mô phỏng di chuyển dựa trên cảm biến, hướng điện thoại và độ dài bước đã đặt.
-4. Nhấn **Bắt đầu phát**. Kiểm tra cập nhật tại **Thiết lập → Kiểm tra cập nhật**.
+Thả ghim hoặc nhập tọa độ, mở **Giả lập GPS** rồi chọn phạm vi. Cả hai cách đều dùng được khi tắt **Buộc thực hiện các phép đo GNSS đầy đủ**.
+
+- **Trong app** là lựa chọn mặc định. Chọn **Bắt đầu mô phỏng** để dùng ghim làm vị trí của bạn trong QUANGLN GPS. Không cần quyền GPS hoặc Tùy chọn nhà phát triển. Chấm xanh dương là vị trí mô phỏng. Chọn một điểm đến khác, bấm **Chỉ đường → Từ vị trí mô phỏng** hoặc tìm kiếm gần chấm xanh. Dùng **Đặt lại tại ghim** để chuyển điểm mô phỏng sang ghim mới. Vị trí của ứng dụng khác vẫn giữ nguyên.
+- **Hệ thống** dành cho kiểm thử ứng dụng khác. Bật Vị trí rồi chọn QUANGLN GPS trong **Tùy chọn nhà phát triển → Chọn ứng dụng vị trí mô phỏng**. Android [yêu cầu quyền này](https://developer.android.com/reference/android/location/LocationManager#addTestProvider(java.lang.String,%20android.location.provider.ProviderProperties)) để phát GPS thử nghiệm. Chọn **Bắt đầu phát**. Ứng dụng nhận có thể nhận biết và từ chối vị trí mô phỏng.
+
+Chọn **Cố định** hoặc **Theo bước chân**. Khi đi bộ, hướng đầu điện thoại theo chiều di chuyển, cầm gần nằm ngang và điều chỉnh độ dài bước. Thiết bị có thể hỏi quyền Hoạt động thể chất. Khi thiếu quyền hoặc cảm biến bước, ứng dụng thử dùng gia tốc kế. Quãng đường và hướng là ước tính, có thể tích lũy sai số. Dừng phiên từ thông báo hoặc hộp thoại trước khi đổi phạm vi.
 
 Nút lớp bản đồ cho phép chọn 7 kiểu nền hoặc chế độ tự động theo giao diện hệ thống. Ảnh vệ tinh Sentinel-2 là ảnh lưu trữ năm 2016.
 

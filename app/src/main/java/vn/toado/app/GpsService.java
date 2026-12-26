@@ -19,6 +19,7 @@ import android.os.SystemClock;
 import java.util.Locale;
 
 public class GpsService extends Service {
+    static final String LOCAL = "localSimulation";
     static final String LAT = "lat", LON = "lon";
     static final String WALK = "walking", STRIDE = "stepCm";
     static final int DEFAULT_STEP_CM = 70;
@@ -40,6 +41,11 @@ public class GpsService extends Service {
     private float speed, bearing;
     private LocationManager manager;
     private boolean installed;
+    private boolean local;
+    boolean localOnly() { return local; }
+    float currentSpeed() {
+        return lastStepNs != 0 && SystemClock.elapsedRealtimeNanos() - lastStepNs < 1_600_000_000L ? speed : 0;
+    }
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable tick = new Runnable() {
         @Override public void run() {
@@ -66,7 +72,6 @@ public class GpsService extends Service {
 
     @Override public void onCreate() {
         super.onCreate();
-        manager = getSystemService(LocationManager.class);
         getSystemService(NotificationManager.class).createNotificationChannel(
                 new NotificationChannel(CHANNEL, "Phiên GPS giả lập", NotificationManager.IMPORTANCE_LOW));
     }
@@ -76,6 +81,8 @@ public class GpsService extends Service {
             finishSession(null);
             return START_NOT_STICKY;
         }
+        if (active == this) return START_NOT_STICKY;
+        local = intent.getBooleanExtra(LOCAL, true);
         startForeground(1, notification());
         latitude = intent.getDoubleExtra(LAT, Double.NaN);
         longitude = intent.getDoubleExtra(LON, Double.NaN);
@@ -83,12 +90,13 @@ public class GpsService extends Service {
         try {
             if (!(Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180))
                 throw new IllegalArgumentException();
-            if (!selected(this)) throw new SecurityException();
+            if (!local && !selected(this)) throw new SecurityException();
             if (!configureWalking(intent.getBooleanExtra(WALK, false))) {
                 finishSession(lastError);
                 return START_NOT_STICKY;
             }
-            if (!installed) {
+            if (!local) {
+                manager = getSystemService(LocationManager.class);
                 manager.addTestProvider(GPS, false, true, false, false, true, true, true,
                         ProviderProperties.POWER_USAGE_LOW, ProviderProperties.ACCURACY_FINE);
                 installed = true;
@@ -96,10 +104,10 @@ public class GpsService extends Service {
             }
             active = this;
             handler.removeCallbacks(tick);
-            tick.run();
+            if (!local || walking()) tick.run();
             changed();
         } catch (SecurityException e) {
-            finishSession("Hãy chọn " + getString(R.string.app_name)
+            finishSession(local ? "Không mở được mô phỏng trong ứng dụng." : "Hãy chọn " + getString(R.string.app_name)
                     + " làm ứng dụng vị trí giả trong Tùy chọn nhà phát triển.");
         } catch (RuntimeException e) {
             finishSession("Thiết bị chưa thể khởi tạo GPS giả lập. Hãy kiểm tra cài đặt vị trí.");
@@ -112,7 +120,8 @@ public class GpsService extends Service {
         longitude = lon;
         lastMoveNs = SystemClock.elapsedRealtimeNanos();
         lastStepNs = 0;
-        publish();
+        if (local) changed();
+        else publish();
     }
 
     boolean walking() { return tracker != null; }
@@ -134,7 +143,10 @@ public class GpsService extends Service {
             tracker = null;
         }
         lastStepNs = 0;
-        if (installed) publish();
+        if (local && active == this) {
+            handler.removeCallbacks(tick);
+            if (walking()) tick.run();
+        } else if (installed) publish();
         return true;
     }
 
@@ -163,6 +175,8 @@ public class GpsService extends Service {
     }
 
     private boolean publish() {
+        // In-app simulation never installs, queries or publishes to a system provider.
+        if (local) return true;
         try {
             if (!selected(this)) throw new SecurityException();
             Location fix = new Location(GPS);
@@ -193,10 +207,10 @@ public class GpsService extends Service {
                 .setAction(STOP), flags);
         return new Notification.Builder(this, CHANNEL)
                 .setSmallIcon(android.R.drawable.ic_menu_mylocation)
-                .setContentTitle("Đang phát GPS giả lập")
-                .setContentText("Chạm để điều chỉnh tọa độ.")
+                .setContentTitle(local ? "Mô phỏng trong QUANGLN GPS" : "Đang phát GPS giả lập")
+                .setContentText(local ? "Vị trí của ứng dụng khác không thay đổi." : "Chạm để điều chỉnh tọa độ.")
                 .setContentIntent(open).setOngoing(true)
-                .addAction(new Notification.Action.Builder(null, "Dừng phát", stop).build()).build();
+                .addAction(new Notification.Action.Builder(null, local ? "Dừng mô phỏng" : "Dừng phát", stop).build()).build();
     }
 
     void finishSession(String error) {
@@ -213,7 +227,7 @@ public class GpsService extends Service {
             tracker.stop();
             tracker = null;
         }
-        if (active == this) {
+        if (active == this && !local) {
             getSharedPreferences("point", MODE_PRIVATE).edit()
                     .putLong("latitude", Double.doubleToRawLongBits(latitude))
                     .putLong("longitude", Double.doubleToRawLongBits(longitude)).apply();

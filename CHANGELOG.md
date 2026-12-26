@@ -3,6 +3,15 @@
 Các phiên bản được xếp từ mới đến cũ. Mã Android (`versionCode`) dùng để xác định thứ tự cập nhật khi cài APK.
 Bạn có thể đối chiếu các bản đã phát hành tại [GitHub Releases](https://github.com/JackTeacher/QUANGLN-GPS/releases).
 
+## 1.5.1 — Mã Android 15
+
+### Mô phỏng vị trí trong QUANGLN GPS
+
+- Thêm phạm vi **Trong app** mặc định cho cả **Cố định** và **Theo bước chân**. Không cần bật Tùy chọn nhà phát triển, chọn ứng dụng vị trí mô phỏng hoặc bật đo GNSS đầy đủ.
+- Chấm xanh dương biểu thị vị trí mô phỏng độc lập với ghim đích. Có thể tìm quanh vị trí này, tính tuyến và xem hướng dẫn có nhãn **Mô phỏng**. Chọn **Đặt lại tại ghim** để đổi vị trí mô phỏng.
+- Phạm vi **Hệ thống** vẫn yêu cầu chọn QUANGLN GPS làm ứng dụng vị trí mô phỏng theo quy định của Android. Có thể để tắt đo GNSS đầy đủ.
+- Hiển thị phạm vi đang chạy trong ứng dụng và trên thông báo. Dừng phiên trước khi chuyển phạm vi.
+
 ## 1.5.0 — Mã Android 14
 
 ### Khám phá địa hình và công trình

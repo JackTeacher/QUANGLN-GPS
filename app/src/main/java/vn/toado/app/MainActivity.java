@@ -39,7 +39,10 @@ public class MainActivity extends Activity {
     private double latitude, longitude;
     private TextView latValue, lonValue, status, error;
     private Button toggle;
-    private RadioButton fixedMode, walkingMode;
+    private RadioButton fixedMode, walkingMode, localScope, systemScope;
+    private TextView scopeInfo;
+    private Button relocate;
+    private boolean local;
     private LinearLayout stepSettings;
     private Button stepLength;
     private boolean walking, awaitingStart;
@@ -66,14 +69,18 @@ public class MainActivity extends Activity {
         if (prefs.contains("tileKey") || prefs.contains("useVietmap")) {
             prefs.edit().remove("tileKey").remove("useVietmap").apply();
         }
+        local = prefs.getBoolean(GpsService.LOCAL, true);
         walking = prefs.getBoolean(GpsService.WALK, false);
         awaitingStart = state != null && state.getBoolean("awaitingStart");
         latitude = Double.longBitsToDouble(prefs.getLong("latitude", Double.doubleToLongBits(21.028511)));
         longitude = Double.longBitsToDouble(prefs.getLong("longitude", Double.doubleToLongBits(105.854167)));
         if (GpsService.active != null) {
             walking = GpsService.active.walking();
-            latitude = GpsService.active.latitude;
-            longitude = GpsService.active.longitude;
+            local = GpsService.active.localOnly();
+            if (!local) {
+                latitude = GpsService.active.latitude;
+                longitude = GpsService.active.longitude;
+            }
         }
         LinearLayout root = column();
         if (Build.VERSION.SDK_INT >= 35) {
@@ -149,6 +156,16 @@ public class MainActivity extends Activity {
         latValue = coordinate(readout, "VĨ ĐỘ");
         lonValue = coordinate(readout, "KINH ĐỘ");
         page.addView(readout);
+        RadioGroup scopes = new RadioGroup(this);
+        scopes.setOrientation(LinearLayout.HORIZONTAL);
+        scopes.setBackground(shape(surface, border, 12));
+        localScope = scope("Trong app", true);
+        systemScope = scope("Hệ thống", false);
+        scopes.addView(localScope, new RadioGroup.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        scopes.addView(systemScope, new RadioGroup.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        add(page, scopes, 12);
+        scopeInfo = label("", 14, muted, false);
+        add(page, scopeInfo, 8);
         RadioGroup modes = new RadioGroup(this);
         modes.setOrientation(LinearLayout.HORIZONTAL);
         modes.setBackground(shape(surface, border, 12));
@@ -164,6 +181,11 @@ public class MainActivity extends Activity {
         add(page, stepSettings, 8);
         status = label("", 14, green, true);
         add(page, status, 4);
+        relocate = button("Đặt lại tại ghim", false, v -> {
+            GpsService service = GpsService.active;
+            if (service != null && service.localOnly()) service.move(latitude, longitude);
+        });
+        add(page, relocate, 6);
         toggle = button("", true, v -> toggleSession());
         add(page, toggle, 6);
         error = label("", 15, night ? 0xffffa590 : 0xff9c3829, false);
@@ -226,13 +248,30 @@ public class MainActivity extends Activity {
         });
     }
 
-    private RadioButton mode(String text, boolean enableWalking) {
+    private RadioButton scope(String text, boolean inApp) {
+        RadioButton option = radio(text);
+        option.setOnClickListener(v -> {
+            if (GpsService.active != null || local == inApp) return;
+            local = inApp;
+            prefs.edit().putBoolean(GpsService.LOCAL, local).apply();
+            GpsService.lastError = null;
+            showState();
+        });
+        return option;
+    }
+
+    private RadioButton radio(String text) {
         RadioButton option = new RadioButton(this);
         option.setId(View.generateViewId());
         option.setText(text);
         option.setTextColor(green);
         option.setTextSize(15);
         option.setMinHeight(dp(48));
+        return option;
+    }
+
+    private RadioButton mode(String text, boolean enableWalking) {
+        RadioButton option = radio(text);
         option.setOnClickListener(v -> {
             if (walking == enableWalking) return;
             if (enableWalking && GpsService.active != null && requestMotionPermission(false)) {
@@ -346,10 +385,9 @@ public class MainActivity extends Activity {
 
     private void guide() {
         new AlertDialog.Builder(this).setTitle(R.string.gps_guide)
-                .setMessage("1. Trong phần Giới thiệu điện thoại, chạm 7 lần vào Số bản dựng để bật Tùy chọn nhà phát triển.\n\n"
-                        + "2. Trong Tùy chọn nhà phát triển, mở Chọn ứng dụng vị trí giả và chọn "
-                        + getString(R.string.app_name) + ".\n\n"
-                        + "3. Bật Vị trí của điện thoại, quay lại đây và nhấn Bắt đầu phát.")
+                .setMessage("Trong app\nChọn ghim, mở Giả lập GPS, chọn Trong app rồi nhấn Bắt đầu mô phỏng. Chọn điểm đến khác để tính đường từ vị trí mô phỏng.\n\n"
+                        + "Hệ thống\nĐể phát GPS cho ứng dụng khác, mở Tùy chọn nhà phát triển → Chọn ứng dụng vị trí mô phỏng → QUANGLN GPS. Bật Vị trí trên máy rồi nhấn Bắt đầu phát.\n\n"
+                        + "Cả hai chế độ đều không cần bật Buộc thực hiện các phép đo GNSS đầy đủ.")
                 .setPositiveButton("Mở tùy chọn", (dialog, which) -> openSettings(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))
                 .setNegativeButton(R.string.close, null).show();
     }
@@ -381,6 +419,10 @@ public class MainActivity extends Activity {
             GpsService.active.finishSession(null);
             return;
         }
+        if (local) {
+            if (!walking || !requestMotionPermission(true)) startSession();
+            return;
+        }
         if (!GpsService.selected(this)) {
             guide();
             return;
@@ -401,10 +443,13 @@ public class MainActivity extends Activity {
 
     private void startSession() {
         toggle.setEnabled(false);
+        localScope.setEnabled(false);
+        systemScope.setEnabled(false);
         fixedMode.setEnabled(false);
         walkingMode.setEnabled(false);
         try {
             startForegroundService(new Intent(this, GpsService.class)
+                    .putExtra(GpsService.LOCAL, local)
                     .putExtra(GpsService.WALK, walking)
                     .putExtra(GpsService.LAT, latitude).putExtra(GpsService.LON, longitude));
         } catch (RuntimeException e) {
@@ -427,24 +472,36 @@ public class MainActivity extends Activity {
         GpsService service = GpsService.active;
         boolean active = service != null;
         if (active) { device.stop(); voice.stop(); }
-        positionMap.mockState(active);
+        positionMap.mockState(service);
         if (active) {
             walking = service.walking();
-            if (latitude != service.latitude || longitude != service.longitude) {
+            local = service.localOnly();
+            if (!local && (latitude != service.latitude || longitude != service.longitude)) {
                 latitude = service.latitude;
                 longitude = service.longitude;
                 positionMap.trackPoint(latitude, longitude);
                 refreshPoint();
             }
         }
+        (local ? localScope : systemScope).setChecked(true);
+        localScope.setEnabled(!active);
+        systemScope.setEnabled(!active);
+        scopeInfo.setText(local ? (active
+                ? "Chỉ trong QUANGLN GPS. Chọn điểm đến khác để tính đường từ vị trí mô phỏng."
+                : "Dùng ghim làm vị trí của bạn trong QUANGLN GPS. Không cần tùy chọn nhà phát triển.")
+                : "Phát GPS cho ứng dụng khác. Android yêu cầu chọn QUANGLN GPS làm ứng dụng vị trí mô phỏng.");
+        relocate.setVisibility(local && active ? View.VISIBLE : View.GONE);
+        refreshPoint();
         (walking ? walkingMode : fixedMode).setChecked(true);
         fixedMode.setEnabled(true);
         walkingMode.setEnabled(true);
         stepSettings.setVisibility(walking ? View.VISIBLE : View.GONE);
         stepLength.setText(getString(R.string.step_length, stepCm()));
-        status.setText(!active ? "○   Chưa phát GPS" : walking ? service.walkingStatus() : "●   Đang phát GPS cố định");
+        status.setText(!active ? "Sẵn sàng" : walking ? service.walkingStatus()
+                : local ? "Đang mô phỏng cố định" : "Đang phát GPS cố định");
         toggle.setEnabled(true);
-        toggle.setText(active ? "Dừng phát" : "Bắt đầu phát");
+        toggle.setText(local ? (active ? "Dừng mô phỏng" : "Bắt đầu mô phỏng")
+                : (active ? "Dừng phát" : "Bắt đầu phát"));
         error.setText(GpsService.lastError);
         error.setVisibility(GpsService.lastError == null ? View.GONE : View.VISIBLE);
     }
@@ -454,15 +511,17 @@ public class MainActivity extends Activity {
         longitude = lon;
         prefs.edit().putLong("latitude", Double.doubleToRawLongBits(lat))
                 .putLong("longitude", Double.doubleToRawLongBits(lon)).apply();
-        if (GpsService.active != null) GpsService.active.move(lat, lon);
+        if (GpsService.active != null && !GpsService.active.localOnly()) GpsService.active.move(lat, lon);
         refreshPoint();
     }
 
     private static String degrees(double n) { return String.format(Locale.US, "%.6f", n); }
 
     private void refreshPoint() {
-        latValue.setText(degrees(latitude));
-        lonValue.setText(degrees(longitude));
+        GpsService service = GpsService.active;
+        boolean simulated = service != null && service.localOnly();
+        latValue.setText(degrees(simulated ? service.latitude : latitude));
+        lonValue.setText(degrees(simulated ? service.longitude : longitude));
     }
 
     private void editPoint() {

@@ -22,6 +22,7 @@ final class PositionMap extends WebView {
     private final Listener listener;
     private final java.util.function.Consumer<String> action;
     private boolean mocking;
+    private String simulatedFix = "null";
     private String updateVersion = "";
     private double latitude, longitude, centerLat, centerLon, zoom;
     private String mapStyle;
@@ -88,7 +89,7 @@ final class PositionMap extends WebView {
                 int dimension = prefs.getInt("dimension", prefs.getBoolean("map3d", false) ? 3 : 2);
                 evaluateJavascript("window.startMap(" + latitude + "," + longitude + "," + centerLat
                         + "," + centerLon + "," + zoom + "," + JSONObject.quote(mapStyle) + "," + dimension + ")", null);
-                evaluateJavascript("window.initExplore(" + latitude + "," + longitude + "," + mocking + ")", null);
+                evaluateJavascript("window.initExplore(" + latitude + "," + longitude + "," + mocking + "," + simulatedFix + ")", null);
                 updateBadge(updateVersion);
             }
         });
@@ -161,10 +162,15 @@ final class PositionMap extends WebView {
         if (ready) evaluateJavascript("window.setUpdateBadge(" + JSONObject.quote(version) + ")", null);
     }
 
-    void mockState(boolean active) {
-        if (mocking == active) return;
+    void mockState(GpsService service) {
+        boolean active = service != null;
+        String fix = active && service.localOnly()
+                ? "{point:[" + service.longitude + "," + service.latitude + "],speed:" + service.currentSpeed() * 3.6 + "}"
+                : "null";
+        if (mocking == active && simulatedFix.equals(fix)) return;
         mocking = active;
-        if (ready) evaluateJavascript("window.mockChanged(" + active + ")", null);
+        simulatedFix = fix;
+        if (ready) evaluateJavascript("window.mockChanged(" + active + "," + fix + ")", null);
     }
 
     void locationError(String text) {

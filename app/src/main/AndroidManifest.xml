@@ -33,7 +33,7 @@
         <service android:name=".UpdateJob" android:exported="true" android:permission="android.permission.BIND_JOB_SERVICE" />
         <service android:name=".GpsService" android:exported="false" android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="User-started GPS test provider publishing simulated coordinates while another app is being tested." />
+                android:value="User-started fixed or sensor-based walking simulation, either inside QUANGLN GPS or via an authorized Android GPS test provider." />
         </service>
     </application>
 </manifest>

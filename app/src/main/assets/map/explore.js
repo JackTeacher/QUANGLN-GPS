@@ -101,6 +101,7 @@ const time = n => {
 const coord = p => p[1].toFixed(6)+', '+p[0].toFixed(6);
 const place = p => ({point:p, name:'Ghim trên bản đồ', address:''});
 const same = (a,b) => a && b && Roads.distance(a.point,b.point) < 1;
+let simulated=null, simFollowing=false;
 let selected, mocking, route, origin, picking, tracking = false, pendingFix;
 let panelID = 0, toastID, screen = 'map', abort, fix, alerts, alertRequest = 0, notice = '', staleTimer;
 let mode=Object.hasOwnProperty.call(Trips.modes,read('travelMode')) ? read('travelMode') : 'car';
@@ -158,7 +159,7 @@ function reset() {
     screen = 'map';
     atlas.route([],false);
     atlas.badges([]);
-    atlas.user(null);
+    atlas.user(simulated?.point || null);
 }
 function select(item, center=true, history=true) {
     if (!Roads.valid(item.point)) return;
@@ -289,13 +290,18 @@ function search(from=false) {
     const nearbyPlaces=atlas.places ? atlas.places() : [];
     if (!citySearch) cityReady.then(()=>{ if (panelID===id && input.value && citySearch) refresh(); });
     let streetLookup;
-    let center=selected.point, gps=false, gpsFailed=false, locating=false, seq=0, timer;
+    let center=simulated?.point || selected.point, gps=!!simulated, gpsFailed=false, locating=false, seq=0, timer;
     function scopeText() {
         scope.replaceChildren(icon(gps?'locate':'pin'),
-            locating?'Đang định vị · Tạm dùng ghim':gpsFailed?'Chưa có GPS · Từ ghim':(gps?'Từ vị trí của tôi':'Từ ghim')+' · Gần đến xa',
-            element('span','',gps?'Dùng ghim':mocking?'Giả lập':locating?'Hủy':'Dùng GPS'));
+            locating?'Đang định vị · Tạm dùng ghim':gpsFailed?'Chưa có GPS · Từ ghim':(gps?(simulated?'Mô phỏng':'Từ vị trí của tôi'):'Từ ghim')+' · Gần đến xa',
+            element('span','',gps?'Dùng ghim':simulated?'Mô phỏng':mocking?'Giả lập':locating?'Hủy':'Dùng GPS'));
     }
     function locateHere() {
+        if (simulated) {
+            gps=!gps;
+            center=gps ? simulated.point : selected.point;
+            scopeText(); refresh(); return;
+        }
         if (mocking) { status.textContent='Đang giả lập GPS. Khoảng cách tính từ ghim.'; return; }
         if (gps || locating) {
             if (pendingFix==='search') { pendingFix=null; PointPicker.action('stop'); }
@@ -422,9 +428,10 @@ for (const [glyph,label,tags,color] of categories) {
     $('categories').append(b);
 }
 async function nearby(glyph,label,tags) {
-    const id=dialog(label+' gần ghim');
+    const reference=simulated?'vị trí mô phỏng':'ghim';
+    const id=dialog(label+' gần '+reference);
     note('Đang tìm trong bán kính 1,5 km…');
-    const p=selected.point;
+    const p=simulated?.point || selected.point;
     try {
         const data=await query(overpass('nwr(around:1500,'+p[1]+','+p[0]+')[amenity~"^('+tags+')$"];out center 250;'));
         if (panelID!==id) return;
@@ -434,7 +441,7 @@ async function nearby(glyph,label,tags) {
                 address:[t['addr:housenumber'],t['addr:street'],t['addr:city']].filter(Boolean).join(' ')};
         }).filter(i=>Roads.valid(i.point)).sort((a,b)=>a.gap-b.gap).slice(0,25);
         panel.replaceChildren();
-        note((items.length?'Khoảng cách thẳng từ ghim':'Chưa có kết quả quanh ghim')+' · © OpenStreetMap');
+        note((items.length?'Khoảng cách thẳng từ ':'Chưa có kết quả quanh ')+reference+' · © OpenStreetMap');
         results(items,false,glyph);
     } catch (_) {
         if (id===panelID) { panel.replaceChildren(); note('Chưa tải được dữ liệu khu vực.'); panel.append(button('Thử lại',null,()=>nearby(glyph,label,tags),'wide')); }
@@ -467,7 +474,8 @@ function planner() {
     }
     note('Đến '+selected.name+' · '+(selected.approximate ? selected.address : coord(selected.point)));
     if (origin && route) panel.append(row('route','Tính lại từ điểm đi cũ',origin.name,()=>plan(origin)));
-    panel.append(row('locate','Từ vị trí của tôi','Dùng GPS thật',()=>locate('origin')),
+    panel.append(row('locate',simulated?'Từ vị trí mô phỏng':'Từ vị trí của tôi',
+        simulated?coord(simulated.point):'Dùng GPS thật',()=>locate('origin')),
         row('search','Tìm điểm xuất phát','Nhập tên hoặc địa chỉ',()=>search(true)),
         row('map','Chọn điểm đi trên bản đồ','Giữ nguyên điểm đến',()=>{
             close(); reset(); picking=true; render();
@@ -647,8 +655,23 @@ function alertList() {
     }
 }
 function locate(mode) {
-    if (mocking) { close(); toast('Dừng giả lập GPS trước khi dùng vị trí thật.'); return; }
+    if (mocking && !simulated) { close(); toast('Dừng giả lập GPS trước khi dùng vị trí thật.'); return; }
     if (tracking && fix && mode==='center') { following=true; $('locate').classList.remove('recenter'); atlas.follow(markerPoint || fix.point,true); return; }
+    if (simulated) {
+        if (mode==='center') { atlas.focus(simulated.point,16); toast('Vị trí mô phỏng trong QUANGLN GPS'); return; }
+        if (mode==='origin') { plan({name:'Vị trí mô phỏng',point:simulated.point}); return; }
+        close(); stopGPS();
+        simFollowing=previewing=true; pendingFix='follow';
+        const tick=()=>{
+            if (!simulated) return;
+            const [lon,lat]=simulated.point;
+            const speed=performance.now()-simulated.updated<1600 ? simulated.speed : 0;
+            window.deviceFix(lat,lon,speed,4);
+        };
+        previewTimer=setInterval(tick,1000);
+        tick();
+        return;
+    }
     if (mode==='follow') {
         dialog(route ? 'Bắt đầu dẫn đường' : 'Cảnh báo khi di chuyển');
         note('Khi mở màn hình này, app dùng GPS thật để đo tốc độ và gửi tọa độ vùng lân cận đến Overpass để tìm cảnh báo. Ra khỏi app sẽ dừng theo dõi.');
@@ -666,7 +689,7 @@ function startFix(mode) {
 function stopGPS() {
     if (tracking || pendingFix) PointPicker.action('stop');
     tracking=false; pendingFix=null; fix=null;
-    clearInterval(previewTimer); previewing=false;
+    clearInterval(previewTimer); simFollowing=previewing=false;
     cancelAnimationFrame(motion); markerPoint=null; following=true;
     document.body.classList.remove('navigating');
     $('sound').hidden=true;
@@ -677,7 +700,7 @@ function stopGPS() {
     clearTimeout(staleTimer);
     $('viewport').classList.remove('live');
     $('guide').hidden=true;
-    atlas.user(null);
+    atlas.user(simulated?.point || null);
 }
 function stopAndRender() {
     stopGPS();
@@ -906,15 +929,21 @@ window.mapPicked = (p,item=place(p)) => {
     else select(item,false,false);
 };
 window.nativePoint = (lat,lon) => select(place([lon,lat]),true,false);
-window.mockChanged = active => {
-    mocking = active;
+window.mockChanged = (active,localFix) => {
+    const starting=active && !mocking;
+    const wasLocal=!!simulated;
+    mocking=active;
+    simulated=localFix ? {...localFix,updated:performance.now()} : null;
     $('mock').classList.toggle('active',active);
-    if (active && (tracking || pendingFix)) window.locationFailed('Đã dừng định vị thật.');
+    $('mockLabel').textContent=simulated?'Trong app':active?'Hệ thống':'Giả lập GPS';
+    if (starting && (tracking || pendingFix)) window.locationFailed('Đã dừng định vị thật.');
+    if (simFollowing && !simulated) stopAndRender();
+    if (!tracking && (simulated || wasLocal)) atlas.user(simulated?.point || null);
 };
-window.initExplore = (lat,lon,active) => {
+window.initExplore = (lat,lon,active,localFix) => {
     const point=[lon,lat], previous=read('selection');
     selected=previous.point && same(previous,{point}) ? previous : place(point);
-    window.mockChanged(active);
+    window.mockChanged(active,localFix);
     const move=window.trackPoint;
     window.trackPoint=(y,x)=>{
         move(y,x);
