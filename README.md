@@ -6,9 +6,12 @@
 
 ## Phiên bản
 
-| Phiên bản | Mã Android | Trạng thái khi công khai mã nguồn lần đầu |
+| Phiên bản | Mã Android | Trạng thái |
 | --- | --- | --- |
-| 1.0.2 | 8 | Mã nguồn trên nhánh `main`, APK xem trước trên máy tác giả |
+| 1.2.0 | 11 | Mã nguồn trên nhánh `main`, APK xem trước trên máy tác giả |
+| 1.1.1 | 10 | Thông báo cập nhật tự động |
+| [1.1.0](https://github.com/JackTeacher/QUANGLN-GPS/releases/tag/v1.1.0) | 9 | Bản OTA có chỉ đường và cảnh báo |
+| 1.0.2 | 8 | Bản đầu tiên công khai mã nguồn |
 | 1.0.1 | 7 | APK xem trước trên máy tác giả |
 | [1.0.0](https://github.com/JackTeacher/QUANGLN-GPS/releases/tag/v1.0.0) | 6 | Bản OTA đầu tiên trên GitHub |
 
@@ -22,10 +25,23 @@ Nếu cấp quyền thông báo, bạn sẽ nhận một thông báo im lặng c
 
 Mở **Thiết lập → Thông báo cập nhật** để đổi chế độ tự động và quản lý quyền Android. **Thiết lập → Kiểm tra cập nhật** vẫn hoạt động khi đã tắt tự động, hẹn nhắc lại hoặc bỏ qua một phiên bản.
 
-## Bản đồ và chỉ đường từ bản 1.1.0
+## Tìm kiếm và chỉ đường từ bản 1.2.0
+
+Gõ tên để xem gợi ý gần đến xa trong số kết quả tìm được. Khoảng cách là đường thẳng từ vị trí thật khi có quyền và định vị thành công. Nếu chưa định vị được hoặc đang giả lập, ứng dụng tính từ ghim. Dòng dưới ô tìm kiếm cho biết mốc đang dùng. Nhấn mũi tên cạnh kết quả để điền tên, nhấn tên để chọn điểm.
+
+Chọn **Chỉ đường** rồi chọn phương tiện và điểm xuất phát. Ô tô, xe máy, xe đạp và đi bộ có tuyến trong ứng dụng. Xe buýt mở Google Maps để tra cứu phương tiện công cộng theo khu vực. Chạm vào số tuyến trên bản đồ để so sánh và đổi tuyến.
+
+- **Cân bằng** ưu tiên quãng đường ngắn và thời gian đi. Với xe cơ giới, ứng dụng còn xét số bước chuyển hướng và độ trễ giao thông nếu có dữ liệu.
+- **Ngắn nhất** chọn tuyến ít mét nhất trong các tuyến dịch vụ trả về.
+- **Ít tắc** cân nhắc thời gian đi và độ trễ do giao thông. Nếu thiếu thông tin ùn tắc, ứng dụng chọn thời gian dự kiến ngắn nhất.
+- **Tiết kiệm** ước tính tương đối từ độ dài, thời gian, số bước chuyển hướng và độ trễ nếu có. Mức tiêu thụ thực tế còn phụ thuộc vào xe và cách lái.
+
+Hai lựa chọn cuối dành cho ô tô và xe máy. Để xét giao thông từng lần tính đường, nhập khóa [TomTom Routing API](https://docs.tomtom.com/routing-api/documentation/tomtom-maps/v1/calculate-route) tại **Thiết lập → Giao thông trực tiếp**. Khóa lưu trong vùng riêng của ứng dụng và có thể xóa tại đây. Chi phí tùy gói TomTom. Chất lượng và số tuyến tùy khu vực. Khi không có khóa hoặc truy vấn thất bại, ứng dụng ghi rõ chưa xét ùn tắc và dùng dữ liệu OpenStreetMap.
+
+## Bản đồ và cảnh báo
 
 1. Gõ tên hoặc địa chỉ vào thanh tìm kiếm, chọn một danh mục quanh ghim hoặc chạm lên bản đồ. Dùng biểu tượng đánh dấu để lưu một địa điểm.
-2. Chọn **Chỉ đường**, sau đó chọn ô tô hoặc đi bộ và điểm xuất phát. **Các bước** hiển thị hướng dẫn từng chặng. **Dẫn đường** cập nhật theo vị trí thật khi ứng dụng đang mở.
+2. Chọn **Chỉ đường**, sau đó chọn phương tiện và điểm xuất phát. **Các bước** hiển thị hướng dẫn từng chặng. **Dẫn đường** cập nhật theo vị trí thật khi ứng dụng đang mở.
 3. Chọn **Cảnh báo** để kiểm tra khu vực gần ghim. **Khi di chuyển** dùng vị trí thật, có tùy chọn báo âm. Cảnh báo dựa trên khoảng cách đến các điểm quanh bạn, có thể gồm đường song song hoặc chiều ngược lại. Dữ liệu không thay thế biển báo thực tế.
 4. **Phạt nguội** mở trang của Cục CSGT trong trình duyệt để tự tra cứu. Ứng dụng không lưu biển số hay tự nhận kết quả vi phạm.
 
@@ -54,7 +70,7 @@ Khóa ký nằm trên máy tác giả. APK tự biên dịch với khóa khác s
 
 ## Dữ liệu và thư viện
 
-Tìm kiếm gửi từ khóa tới Photon. [OSRM](https://routing.openstreetmap.de/) nhận tọa độ đầu và cuối để tính đường. [Overpass](https://overpass-api.de/) nhận tọa độ vùng cần tra cứu khi tìm quanh ghim hoặc bật cảnh báo. Khi theo dõi, vùng cảnh báo được tải lại sau khi di chuyển khoảng 650 m hoặc sau 3 phút. Thời gian đi dự kiến không tính ùn tắc trực tiếp. Các dịch vụ công cộng có thể giới hạn số lần truy vấn. Danh sách địa điểm đã lưu và lịch sử tìm kiếm nằm trên thiết bị.
+Khi gõ, ứng dụng gửi từ khóa và mốc tìm kiếm làm tròn tới 0,001 độ đến Photon. [OSRM](https://routing.openstreetmap.de/) hoặc [Valhalla](https://valhalla.openstreetmap.de/) nhận hai đầu tuyến khi tính đường. Nếu có khóa, truy vấn ô tô và xe máy ưu tiên TomTom. Xe buýt gửi hai đầu tuyến tới Google Maps. [Overpass](https://overpass-api.de/) nhận tọa độ vùng cần tra cứu khi tìm quanh ghim hoặc bật cảnh báo. Khi theo dõi, vùng cảnh báo được tải lại sau khi di chuyển khoảng 650 m hoặc sau 3 phút. Các dịch vụ công cộng có thể giới hạn số lần truy vấn. Danh sách địa điểm đã lưu và lịch sử tìm kiếm nằm trên thiết bị.
 
 Ứng dụng cần mạng để tải bản đồ và tìm địa điểm. Tìm kiếm dùng [Photon](https://photon.komoot.io/). Bản đồ dùng [OpenFreeMap](https://openfreemap.org/), [OpenStreetMap](https://www.openstreetmap.org/copyright), [OpenTopoMap](https://opentopomap.org/about), [Sentinel-2 cloudless của EOX](https://cloudless.eox.at/) và [dữ liệu độ cao Mapzen](https://github.com/tilezen/joerd/blob/master/docs/attribution.md).
 

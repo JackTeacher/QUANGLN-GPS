@@ -168,6 +168,40 @@ window.startMap = function (lat, lon, centerLat, centerLon, zoom, style, threeD)
     }
     window.atlas = {
         pin:p => marker.setLngLat(p),
+        places() {
+            if (!styleReady || !map.getSource('openmaptiles')) return [];
+            const items=[];
+            for (const f of map.querySourceFeatures('openmaptiles',{sourceLayer:'poi'})) {
+                const name=f.properties['name:vi'] || f.properties.name;
+                if (name && f.geometry.type==='Point') items.push({point:f.geometry.coordinates,name,address:''});
+            }
+            return items;
+        },
+        streetLookup() {
+            if (!styleReady || !map.getSource('openmaptiles') || map.getZoom()<12) return ()=>'';
+            const streets=[], cache=new Map();
+            for (const f of map.querySourceFeatures('openmaptiles',{sourceLayer:'transportation_name'})) {
+                const name=f.properties['name:vi'] || f.properties.name;
+                if (!name || f.properties.class==='rail') continue;
+                const geometry=f.geometry;
+                if (geometry.type==='LineString') streets.push({name,line:geometry.coordinates});
+                if (geometry.type==='MultiLineString') {
+                    for (const line of geometry.coordinates) streets.push({name,line});
+                }
+            }
+            return point=>{
+                const key=point.join(',');
+                if (!cache.has(key)) {
+                    let label='', best=120;
+                    for (const street of streets) {
+                        const gap=Roads.project(point,street.line).gap;
+                        if (gap<best) { best=gap; label='Gần '+street.name; }
+                    }
+                    cache.set(key,label);
+                }
+                return cache.get(key);
+            };
+        },
         focus:(p, level) => map.jumpTo({center:p, zoom:level || map.getZoom()}),
         user(p) {
             if (me && !p) { me.remove(); me = null; }

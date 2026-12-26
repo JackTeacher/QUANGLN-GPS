@@ -50,6 +50,9 @@ final class PositionMap extends WebView {
                 Uri uri = request.getUrl();
                 if (!HOST.equals(uri.getHost())) return null;
                 String path = uri.getPath();
+                if ("/traffic/route".equals(path) && !request.isForMainFrame()
+                        && "https".equals(uri.getScheme()) && "GET".equals(request.getMethod()))
+                    return TrafficRouting.request(context, uri);
                 if (path == null || !path.matches("/map/(vendor/)?[a-zA-Z0-9_-]+\\.(js|css|html)"))
                     return new WebResourceResponse("text/plain", "UTF-8", null);
                 String type = path.endsWith(".js") ? "application/javascript"
@@ -93,6 +96,26 @@ final class PositionMap extends WebView {
     }
 
     private final class Bridge {
+        @JavascriptInterface public boolean trafficEnabled() {
+            return TrafficRouting.enabled(getContext());
+        }
+        @JavascriptInterface public boolean canLocate() {
+            return getContext().checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)
+                    == android.content.pm.PackageManager.PERMISSION_GRANTED;
+        }
+        @JavascriptInterface public void transit(double lat, double lon, double endLat, double endLon) {
+            if (!(Math.abs(lat) <= 90 && Math.abs(lon) <= 180 && Math.abs(endLat) <= 90 && Math.abs(endLon) <= 180)) return;
+            Uri url = Uri.parse("https://www.google.com/maps/dir/").buildUpon().appendQueryParameter("api","1")
+                    .appendQueryParameter("origin",lat + "," + lon).appendQueryParameter("destination",endLat + "," + endLon)
+                    .appendQueryParameter("travelmode","transit").build();
+            post(() -> {
+                if (!isAttachedToWindow()) return;
+                try { getContext().startActivity(new Intent(Intent.ACTION_VIEW, url)); }
+                catch (android.content.ActivityNotFoundException e) {
+                    android.widget.Toast.makeText(getContext(), "Cần trình duyệt hoặc Google Maps.", android.widget.Toast.LENGTH_LONG).show();
+                }
+            });
+        }
         @JavascriptInterface public void action(String name) {
             if (name != null) post(() -> { if (isAttachedToWindow()) action.accept(name); });
         }

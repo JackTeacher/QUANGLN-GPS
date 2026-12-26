@@ -135,6 +135,7 @@ public class MainActivity extends Activity {
         switch (action) {
             case "settings": showSettings(); break;
             case "update": updates.check(true); break;
+            case "traffic": TrafficRouting.settings(this, positionMap); break;
             case "layers": chooseMap(); break;
             case "coordinates": editPoint(); break;
             case "mock": showState(); simulator.show(); break;
@@ -253,14 +254,15 @@ public class MainActivity extends Activity {
 
     private void showSettings() {
         String[] options = {getString(R.string.gps_guide), getString(R.string.check_updates),
-                "Thông báo cập nhật", getString(R.string.about)};
+                "Thông báo cập nhật", "Giao thông trực tiếp", getString(R.string.about)};
         new AlertDialog.Builder(this).setTitle(R.string.settings)
                 .setItems(options, (dialog, which) -> {
                     switch (which) {
                         case 0: guide(); break;
                         case 1: updates.check(true); break;
                         case 2: updates.settings(); break;
-                        case 3: showAbout(); break;
+                        case 3: TrafficRouting.settings(this, positionMap); break;
+                        case 4: showAbout(); break;
                     }
                 })
                 .setNegativeButton(R.string.close, null).show();

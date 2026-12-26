@@ -3,6 +3,21 @@
 Các phiên bản được xếp từ mới đến cũ. Mã Android (`versionCode`) dùng để xác định thứ tự cập nhật khi cài APK.
 Bạn có thể đối chiếu các bản đã phát hành tại [GitHub Releases](https://github.com/JackTeacher/QUANGLN-GPS/releases).
 
+## 1.2.0 — Mã Android 11
+
+### Tìm địa điểm gần nhất
+
+- Gợi ý khi gõ, kể cả từ ký tự đầu tiên. Hiện tên, địa chỉ hoặc tọa độ và khoảng cách đường thẳng theo thứ tự gần đến xa.
+- Dùng vị trí thật khi định vị được hoặc lấy ghim làm mốc. Có thể đổi mốc ngay trong ô tìm kiếm.
+- Kết hợp địa điểm đã lưu, lịch sử, dữ liệu bản đồ đã tải và Photon. Loại kết quả trùng và bỏ qua phản hồi cũ khi gõ nhanh.
+
+### Chỉ đường theo phương tiện
+
+- Tính tuyến cho ô tô, xe máy, xe đạp và đi bộ. Chọn xe buýt để mở hai đầu tuyến trong Google Maps.
+- So sánh độ dài, thời gian và số bước chuyển hướng. Ghi nhớ phương tiện và ưu tiên đã chọn.
+- Ô tô và xe máy có bốn lựa chọn gồm Cân bằng, Ngắn nhất, Ít tắc và Tiết kiệm. Mức tiết kiệm là ước tính tương đối giữa các tuyến.
+- Có thể thêm khóa TomTom Routing API riêng để xét giao thông lúc tính tuyến. Nếu thiếu dữ liệu, ứng dụng ghi rõ và dùng thời gian dự kiến.
+
 ## 1.1.1 — Mã Android 10
 
 ### Thông báo cập nhật

@@ -3,6 +3,12 @@
 (() => {
 const $ = id => document.getElementById(id);
 const paths = {
+    fill:'M19 19 5 5M5 16V5h11',
+    car:'M3 17v-6l3-6h12l3 6v6H3zM3 11h18M6 14h2m8 0h2M5 17v3m14-3v3',
+    scooter:'M8 17a3 3 0 1 1-6 0 3 3 0 0 1 6 0M22 17a3 3 0 1 1-6 0 3 3 0 0 1 6 0M19 17l-4-12h-3M4 10h6m-5 0 5 7h3l4-7M16 8h3',
+    bike:'M9 17a4 4 0 1 1-8 0 4 4 0 0 1 8 0M23 17a4 4 0 1 1-8 0 4 4 0 0 1 8 0M5 17l4-9 3 9H5m7 0 5-9H9M7 5h3M19 17l-3-13h3',
+    foot:'M16 4a2 2 0 1 1-4 0 2 2 0 1 1 4 0M5 13l2-4 5-1 4 4h4M12 8l-2 6 5 3 1 5M10 14l-2 5-4 3',
+    transit:'M5 19V5q0-3 7-3t7 3v14H5zM5 7h14M5 13h14M8 16h1m6 0h1M7 19v3m10-3v3',
     search:'M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 1 1 13 0M15.5 15.5 21 21',
     gear:'M9 4l1-2h4l1 2 2 1 2.5-.2 2 3.5L20 11v2l1.5 2.7-2 3.5L17 19l-2 1-1 2h-4l-1-2-2-1-2.5.2-2-3.5L4 13v-2L2.5 8.3l2-3.5L7 5zM16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
     map:'M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16M15 5v16',
@@ -78,8 +84,10 @@ const time = n => { const min = Math.max(1,Math.round(n/60)); return (min>=60 ? 
 const coord = p => p[1].toFixed(6)+', '+p[0].toFixed(6);
 const place = p => ({point:p, name:'Ghim trên bản đồ', address:''});
 const same = (a,b) => a && b && Roads.distance(a.point,b.point) < 1;
-let selected, mocking, route, origin, picking, walking = false, tracking = false, pendingFix;
+let selected, mocking, route, origin, picking, tracking = false, pendingFix;
 let panelID = 0, toastID, screen = 'map', abort, fix, alerts, alertRequest = 0, notice = '', staleTimer;
+let mode=Object.hasOwnProperty.call(Trips.modes,read('travelMode')) ? read('travelMode') : 'car';
+let preference=['smart','short','traffic','eco'].includes(read('priority')) ? read('priority') : 'smart';
 const panel = $('panel');
 function toast(text, duration=3500) {
     clearTimeout(toastID);
@@ -88,6 +96,9 @@ function toast(text, duration=3500) {
     toastID = setTimeout(() => $('toast').hidden = true,duration);
 }
 function close() {
+    if (searchSession) { searchSession.dispose(); searchSession=null; }
+    planning=false;
+    $('shade').classList.remove('searching');
     panelID++;
     if (abort) abort.abort();
     $('shade').hidden = true;
@@ -107,7 +118,8 @@ function note(text) { panel.append(element('p','',text)); }
 async function request(url, controller) {
     const timer = setTimeout(() => controller.abort(),19000);
     try {
-        const res = await fetch(url,{signal:controller.signal,credentials:'omit'});
+        const headers=url.startsWith('https://valhalla1.openstreetmap.de/') ? {'X-Client-Id':'vn.toado.app'} : {};
+        const res = await fetch(url,{signal:controller.signal,credentials:'omit',headers});
         if (!res.ok) throw new Error('network');
         return await res.json();
     } finally { clearTimeout(timer); }
@@ -124,6 +136,7 @@ function reset() {
     alertRequest++;
     loadingAlerts=false;
     alerts = route = origin = null;
+    alternatives=[]; routeStatus='';
     picking = false;
     screen = 'map';
     atlas.route([],false);
@@ -144,6 +157,7 @@ function select(item, center=true, history=true) {
     render();
 }
 function render() {
+    $('viewport').classList.toggle('routing',screen==='route');
     const summary = $('summary');
     summary.replaceChildren();
     const title = element('div','title'), copy = element('div');
@@ -160,8 +174,14 @@ function render() {
         summary.append(pair('actions',button('Tìm điểm đi','search',()=>search(true),'primary'),
             button('Vị trí tôi','locate',()=>locate('origin'))));
     } else if (screen === 'route' && route) {
-        info(time(route.duration)+'  ·  '+km(route.distance), (route.walking?'Đi bộ':'Ô tô')+' đến '+selected.name);
+        info(time(route.duration)+'  ·  '+km(route.distance), Trips.modes[route.mode]+' đến '+selected.name);
         title.append(actionIcon('route','Đổi điểm đi',planner),end);
+        if (!tracking) {
+            const source=route.provider==='TomTom' ? 'TomTom' : route.provider;
+            const traffic=route.delay!=null ? ' · Trễ '+Math.ceil(route.delay/60)+' phút' :
+                Trips.motor(route.mode)?' · Chưa xét ùn tắc':'';
+            summary.append(button(alternatives.length+' tuyến · '+source+traffic,'layers',routeList,'compare'));
+        }
         summary.append(pair('actions',button(tracking?'Dừng dẫn':'Dẫn đường',tracking?'close':'play',
             () => tracking ? stopAndRender() : locate('follow'),'primary'),button('Các bước','map',steps)));
     } else if (screen === 'alerts') {
@@ -217,46 +237,132 @@ function results(items,from,glyph) {
     for (const i of items) panel.append(row(glyph,i.name,i.address || coord(i.point),
         () => from ? plan(i) : select(i),i.gap === undefined ? '' : km(i.gap)));
 }
+let searchSession=null;
+const searchCache=new Map();
 function search(from=false) {
-    const id = dialog(from ? 'Tìm điểm xuất phát' : 'Tìm địa điểm');
-    const form = element('form'), input = element('input');
-    input.placeholder = 'Tên địa điểm hoặc địa chỉ';
+    const id=dialog(from ? 'Tìm điểm xuất phát' : 'Tìm địa điểm');
+    $('shade').classList.add('searching');
+    const form=element('form','lookup'), input=element('input');
+    input.placeholder=from ? 'Tìm điểm xuất phát' : 'Tìm địa điểm, địa chỉ';
     input.type='search'; input.maxLength=150; input.autocomplete='off';
-    form.append(input,actionIcon('search','Tìm',null));
-    panel.append(form);
-    if (!from) panel.append(row('pin','Nhập tọa độ','Vĩ độ và kinh độ',()=>{close(); PointPicker.action('coordinates');}));
-    const recent = read('recent');
-    if (recent.length) {
-        note('Tìm gần đây');
-        results(recent,from,'clock');
-        panel.append(button('Xóa lịch sử',null,()=>{save('recent',[]); search(from);},'wide'));
+    input.setAttribute('aria-label',input.placeholder);
+    const back=actionIcon('back','Quay lại',()=>from ? planner() : close());
+    const clear=actionIcon('close','Xóa nội dung',()=>{input.value=''; refresh(); input.focus();});
+    clear.className='erase';
+    clear.type=back.type='button';
+    form.append(back,input,clear);
+    const scope=button('',null,()=>{});
+    scope.className='scope';
+    const list=element('div','suggestions');
+    const status=element('div','lookupStatus');
+    status.setAttribute('role','status');
+    panel.append(form,scope,list,status);
+    const nearbyPlaces=atlas.places ? atlas.places() : [];
+    let streetLookup;
+    let center=selected.point, gps=false, gpsFailed=false, locating=false, seq=0, timer;
+    function scopeText() {
+        scope.replaceChildren(icon(gps?'locate':'pin'),
+            locating?'Đang định vị · Tạm dùng ghim':gpsFailed?'Chưa có GPS · Từ ghim':(gps?'Từ vị trí của tôi':'Từ ghim')+' · Gần đến xa',
+            element('span','',gps?'Dùng ghim':mocking?'Giả lập':locating?'Hủy':'Dùng GPS'));
     }
-    note('Tìm kiếm qua Photon · © OpenStreetMap');
-    let seq=0;
-    form.onsubmit = async e => {
-        e.preventDefault();
-        if (!input.value.trim()) return;
-        const n=++seq;
-        input.blur(); panel.replaceChildren(form); note('Đang tìm địa điểm…');
-        try {
-            const json=await query('https://photon.komoot.io/api/?limit=8&q='+encodeURIComponent(input.value.trim()));
-            if (id!==panelID || seq!==n) return;
-            const items=json.features.map(f=>{
-                const p=f.properties;
-                const street=[p.housenumber,p.street].filter(Boolean).join(' ');
-                const parts=[...new Set([street,p.district,p.city,p.county,p.state,p.country].filter(Boolean))];
-                const name=p.name || parts.shift();
-                return {point:f.geometry.coordinates,name,address:parts.filter(i=>i!==name).join(', ')};
-            }).filter(i=>i.name && Roads.valid(i.point));
-            panel.replaceChildren(form);
-            if (items.length) results(items,from,'pin');
-            else note('Chưa tìm thấy. Thử thêm tên quận hoặc thành phố.');
-            note('Photon · © OpenStreetMap');
-        } catch (_) {
-            if (id===panelID && seq===n) { panel.replaceChildren(form); note('Không tải được kết quả. Hãy thử tìm lại.'); }
+    function locateHere() {
+        if (mocking) { status.textContent='Đang giả lập GPS. Khoảng cách tính từ ghim.'; return; }
+        if (gps || locating) {
+            if (pendingFix==='search') { pendingFix=null; PointPicker.action('stop'); }
+            center=selected.point; gps=locating=false; scopeText(); refresh(); return;
+        }
+        if (pendingFix || tracking) return;
+        gpsFailed=false; locating=true; scopeText(); pendingFix='search';
+        PointPicker.action('locate');
+    }
+    scope.onclick=locateHere;
+    searchSession={
+        from,
+        done(p) {
+            if (panelID!==id) return;
+            locating=false;
+            gpsFailed=!p;
+            if (p) { gps=true; center=p; }
+            scopeText();
+            if (p) refresh();
+        },
+        dispose() {
+            clearTimeout(timer);
+            if (pendingFix==='search') { pendingFix=null; PointPicker.action('stop'); }
         }
     };
-    input.focus();
+    function show(items) {
+        list.replaceChildren(); list.scrollTop=0;
+        for (const item of items) {
+            if (!item.address && atlas.streetLookup) {
+                if (!streetLookup) streetLookup=atlas.streetLookup();
+                item.address=streetLookup(item.point);
+            }
+            const line=element('div','suggestion');
+            const choose=button('',null,()=>from ? plan(item) : select(item));
+            const pinCol=element('span','placeMark');
+            pinCol.append(icon('pin'),element('small','',km(item.gap)));
+            const copy=element('span','placeText');
+            copy.append(element('b','ellipsis',item.name), element('small','ellipsis',item.address || coord(item.point)));
+            choose.append(pinCol,copy);
+            const fill=actionIcon('fill','Điền '+item.name,()=>{
+                input.value=item.name;
+                input.focus();
+                refresh();
+            });
+            fill.className='fill';
+            line.append(choose,fill);
+            list.append(line);
+        }
+    }
+    function refresh(immediate=false) {
+        clearTimeout(timer);
+        const current=++seq;
+        if (abort) abort.abort();
+        const text=input.value.trim();
+        clear.hidden=!input.value;
+        const local=[...read('saved'),...read('recent')];
+        if (!text) {
+            show(Trips.nearest(local,center));
+            list.prepend(row('pin','Nhập tọa độ','Chọn điểm đến theo vĩ độ và kinh độ',()=>{
+                close(); PointPicker.action('coordinates');
+            }));
+            if (from) list.firstChild.remove();
+            if (read('recent').length) list.append(button('Xóa lịch sử',null,()=>{save('recent',[]); refresh();},'wide'));
+            status.textContent='Khi gõ, từ khóa và vị trí gần đúng được gửi đến Photon.';
+            return;
+        }
+        const nearby=Trips.relevant(nearbyPlaces,text).filter(i=>Roads.distance(i.point,center)<3000);
+        const known=[...Trips.relevant(local,text),...nearby];
+        show(Trips.nearest(known,center).slice(0,25));
+        const url=Trips.searchUrl(text,center);
+        function display(remote) {
+            const matches=Trips.relevant(remote,text,true);
+            const candidates=known.length || matches.length || text.length<=2 ? [...known,...matches] : remote;
+            const items=Trips.nearest(candidates,center).slice(0,25);
+            show(items);
+            status.textContent=items.length?'Khoảng cách đường thẳng · Photon / OpenStreetMap':'Chưa tìm thấy. Thử thêm tên đường hoặc quận.';
+        }
+        if (searchCache.has(url)) { display(searchCache.get(url)); return; }
+        status.textContent='Đang tìm địa điểm…';
+        timer=setTimeout(async()=>{
+            if (panelID!==id || current!==seq) return;
+            try {
+                const data=await query(url);
+                if (panelID!==id || current!==seq) return;
+                const remote=Trips.photon(data.features);
+                if (searchCache.size>=25) searchCache.delete(searchCache.keys().next().value);
+                searchCache.set(url,remote);
+                display(remote);
+            } catch (_) {
+                if (panelID===id && current===seq) status.textContent='Mất kết nối tìm kiếm. Bấm Tìm để thử lại.';
+            }
+        },immediate ? 0 : 380);
+    }
+    form.onsubmit=e=>{e.preventDefault(); input.blur(); refresh(true);};
+    input.oninput=()=>refresh();
+    scopeText(); refresh(); input.focus();
+    if (!mocking && PointPicker.canLocate()) locateHere();
 }
 const categories=[
     ['coffee','Cà phê','cafe','#ab602e'],['food','Ăn uống','restaurant|fast_food','#cf5524'],
@@ -287,50 +393,119 @@ async function nearby(glyph,label,tags) {
         if (id===panelID) { panel.replaceChildren(); note('Chưa tải được dữ liệu khu vực.'); panel.append(button('Thử lại',null,()=>nearby(glyph,label,tags),'wide')); }
     }
 }
+const preferences={smart:'Cân bằng',short:'Ngắn nhất',traffic:'Ít tắc',eco:'Tiết kiệm'};
+let alternatives=[], routeStatus='', planning=false;
 function planner() {
-    stopGPS();
-    render();
+    stopGPS(); render();
     dialog('Chỉ đường');
-    const car = button('Ô tô',null,()=>{walking=false; planner();},walking?'':'primary');
-    const foot = button('Đi bộ',null,()=>{walking=true; planner();},walking?'primary':'');
-    panel.append(pair('choice',car,foot));
+    planning=true;
+    const bar=element('div','transport');
+    for (const [id,label] of Object.entries(Trips.modes)) {
+        const b=button(label,id,()=>{mode=id; save('travelMode',mode); planner();});
+        b.setAttribute('aria-pressed',String(id===mode));
+        bar.append(b);
+    }
+    panel.append(bar);
+    const motor=Trips.motor(mode);
+    if (mode!=='transit') {
+        const keys=motor?['smart','short','traffic','eco']:['smart','short'];
+        const order=element('div','priorities');
+        keys.forEach(key=>{
+            const b=button(preferences[key],null,()=>{preference=key;save('priority',key);planner();});
+            b.setAttribute('aria-pressed',String(key===effectivePriority()));
+            order.append(b);
+        });
+        panel.append(order);
+        if (motor) {
+            const has=PointPicker.trafficEnabled();
+            panel.append(button(has?'TomTom · Đã lưu khóa':'Chưa có dữ liệu tắc đường · Thiết lập',
+                'signal',()=>PointPicker.action('traffic'),'trafficLink'));
+        }
+    }
     note('Đến '+selected.name+' · '+coord(selected.point));
+    if (origin && route) panel.append(row('route','Tính lại từ điểm đi cũ',origin.name,()=>plan(origin)));
     panel.append(row('locate','Từ vị trí của tôi','Dùng GPS thật',()=>locate('origin')),
         row('search','Tìm điểm xuất phát','Nhập tên hoặc địa chỉ',()=>search(true)),
         row('map','Chọn điểm đi trên bản đồ','Giữ nguyên điểm đến',()=>{
             close(); reset(); picking=true; render();
         }));
-    note('Hai đầu tuyến được gửi đến OSRM để tính đường. Thời gian ước tính chưa gồm giao thông trực tiếp.');
+    if (mode==='transit') note('Hai đầu tuyến sẽ mở trong Google Maps để tra cứu xe buýt và các tuyến công cộng có sẵn.');
+    else {
+        const info={smart:'Ưu tiên đường ngắn, thời gian đi và ít rẽ.', short:'Ưu tiên quãng đường ngắn nhất trong các tuyến trả về.',
+            traffic:'Ưu tiên ít trễ do ùn tắc. Khi thiếu dữ liệu, chọn thời gian dự kiến ngắn nhất.',
+            eco:'Ước tính theo quãng đường, thời gian, số lần rẽ và độ trễ nếu có.'};
+        note(info[effectivePriority()]+' Gửi hai đầu tuyến đến '+(motor && PointPicker.trafficEnabled()?'TomTom, dự phòng bằng ':'')+
+            (mode==='scooter'?'Valhalla.':'OSRM hoặc Valhalla.'));
+    }
+}
+window.trafficChanged=()=>{ if(planning) planner(); };
+function effectivePriority() {
+    return Trips.motor(mode) || preference==='short' ? preference : 'smart';
+}
+function chooseRoute(start, chosen) {
+    const list=alternatives, info=routeStatus;
+    close(); reset();
+    alternatives=list; routeStatus=info;
+    origin=start; route=chosen; screen='route';
+    atlas.pin(selected.point);
+    render();
+    atlas.route(route.line,true);
+    drawBadges([]);
+}
+function routeList() {
+    dialog('So sánh tuyến');
+    note(routeStatus);
+    for (const [i,r] of alternatives.entries()) {
+        const label=(i===0?'Đề xuất':('Tuyến '+(i+1)))+' · '+km(r.distance)+' · '+time(r.duration);
+        const delay=r.delay==null?'':(' · Trễ '+Math.ceil(r.delay/60)+' phút');
+        panel.append(row('route',label,Math.max(0,r.steps.length-2)+' bước chuyển hướng'+delay,()=>chooseRoute(origin,r),
+            r===route?'Đang chọn':''));
+    }
+    panel.append(button('Đổi phương tiện hoặc ưu tiên','map',planner,'wide'));
+    if (Trips.motor(route.mode)) note('Tiết kiệm nhiên liệu là ước tính tương đối giữa các tuyến, tùy xe và điều kiện chạy.');
 }
 async function plan(start) {
     if (Roads.distance(start.point,selected.point)<20) { close(); toast('Hai điểm quá gần nhau. Chọn điểm đi khác.'); return; }
-    const id=dialog('Đang tính tuyến…');
-    note('OSRM · © OpenStreetMap');
-    const path = (walking?'routed-foot':'routed-car')+'/route/v1/driving/';
-    const coords = [start.point,selected.point].map(p=>p.map(x=>x.toFixed(6)).join(',')).join(';');
-    try {
-        const data=await query('https://routing.openstreetmap.de/'+path+coords+
-            '?steps=true&geometries=geojson&overview=full&radiuses=300;300');
+    if (mode==='transit') {
+        close(); reset(); render();
+        PointPicker.transit(start.point[1],start.point[0],selected.point[1],selected.point[0]);
+        return;
+    }
+    const id=dialog('Đang tính tuyến '+Trips.modes[mode].toLowerCase()+'…');
+    const priority=effectivePriority(), providers=Trips.providers(mode,priority,PointPicker.trafficEnabled());
+    let failedTraffic=false;
+    for (const provider of providers) {
         if (id!==panelID) return;
-        const parsed=Roads.route(data);
-        close(); reset();
-        parsed.walking=walking;
-        origin=start; route=parsed; screen='route';
-        atlas.pin(selected.point);
-        atlas.route(route.line,true);
-        drawBadges([]);
-        render();
-    } catch (_) {
-        if (id===panelID) {
-            dialog('Chưa tìm được tuyến');
-            note('Kiểm tra mạng hoặc chọn điểm gần đường hơn.');
-            panel.append(button('Chọn lại điểm đi','route',planner,'wide primary'));
+        panel.replaceChildren();
+        note(provider==='TomTom'?'TomTom · Đang kiểm tra giao thông…':provider+' · © OpenStreetMap');
+        try {
+            const json=await query(Trips.url(mode,start.point,selected.point,priority,provider));
+            if (id!==panelID) return;
+            const list=Trips.parse(json,provider,mode,priority);
+            alternatives=list;
+            const live=provider==='TomTom' && list.every(r=>r.delay!=null);
+            const source=provider==='TomTom'?'© TomTom':provider+' / OpenStreetMap';
+            routeStatus=preferences[priority]+' · '+source;
+            if (Trips.motor(mode)) {
+                routeStatus+=live?' · Giao thông khi tính tuyến':
+                    failedTraffic?' · TomTom không khả dụng. Dùng ước tính, chưa xét ùn tắc.':' · Chưa có dữ liệu ùn tắc trực tiếp.';
+            }
+            chooseRoute(start,list[0]);
+            if (failedTraffic) toast('TomTom không khả dụng. Tuyến này chưa xét ùn tắc.',5000);
+            return;
+        } catch (_) {
+            if (provider==='TomTom') failedTraffic=true;
         }
+    }
+    if (id===panelID) {
+        dialog('Chưa tìm được tuyến');
+        note('Kiểm tra mạng hoặc chọn điểm gần đường hơn.');
+        panel.append(button('Chọn lại điểm đi','route',planner,'wide primary'));
     }
 }
 function steps() {
     dialog('Hướng dẫn từng chặng');
-    note((route.walking?'Đi bộ':'Ô tô')+' · '+km(route.distance)+' · '+time(route.duration)+' · OSRM / OpenStreetMap');
+    note(Trips.modes[route.mode]+' · '+km(route.distance)+' · '+time(route.duration)+' · '+routeStatus);
     panel.append(button('Toàn tuyến','map',()=>{close(); atlas.route(route.line,true);},'wide'));
     route.steps.forEach((s,i)=>panel.append(row('route',(i+1)+'. '+s.title,'',()=>{
         close(); atlas.focus(s.point,17);
@@ -457,6 +632,11 @@ function stopAndRender() {
     render();
 }
 window.locationFailed = text => {
+    if (pendingFix==='search') {
+        pendingFix=null;
+        if (searchSession) searchSession.done(null);
+        return;
+    }
     if (tracking) stopAndRender();
     else { stopGPS(); render(); }
     toast(text,5500);
@@ -468,6 +648,7 @@ window.deviceFix = (lat,lon,speed,accuracy) => {
     $('toast').hidden=true;
     const mode=pendingFix;
     pendingFix=null;
+    if (mode==='search') { if (searchSession) searchSession.done(point); return; }
     if (mode==='origin') { plan({name:'Vị trí của tôi',point}); return; }
     if (mode==='center') {
         if (route || picking) { atlas.user(point); atlas.focus(point,16); }
@@ -491,7 +672,7 @@ function guide({point,speed,accuracy}) {
     const card=$('guide');
     card.hidden=false;
     const data=alerts && Roads.distance(alertCenter,point)<1150 ? Roads.nearby(point,alerts) : [];
-    const limit=route && route.walking ? null : Roads.speedLimit(data,accuracy);
+    const limit=route && !Trips.motor(route.mode) ? null : Roads.speedLimit(data,accuracy);
     const fast=limit && speed>=0 && Math.round(speed)>limit;
     const speedBox=element('div','speed'+(fast?' fast':''),speed<0?'—':Math.round(speed));
     speedBox.append(element('small','','km/h'));
@@ -501,7 +682,7 @@ function guide({point,speed,accuracy}) {
     main.append(element('h3','',accuracy>35?'Đang chờ tín hiệu GPS…':title));
     if (turn && !turn.off && !turn.arrived) main.append(element('p','','Sau '+km(turn.next)+' · Còn '+km(turn.left)));
     if (turn && turn.off) main.append(button('Tính lại tuyến','route',()=>{
-        const start={name:'Vị trí của tôi',point}; walking=route.walking; stopGPS(); render(); plan(start);
+        const start={name:'Vị trí của tôi',point}; mode=route.mode; stopGPS(); render(); plan(start);
     },'wide'));
     const nearby=data.filter(i=>i.type!=='limit' && i.gap< (i.type==='camera'?450:160));
     const first=nearby.find(i=>i.type==='camera') || nearby.find(i=>i.type==='sign') || nearby[0];
@@ -511,7 +692,7 @@ function guide({point,speed,accuracy}) {
             lastSound=Date.now();
             PointPicker.action('chime');
         }
-        if (!route || !route.walking) main.append(element('p',fast?'alert':'',speedText));
+        if (!route || Trips.motor(route.mode)) main.append(element('p',fast?'alert':'',speedText));
         main.append(element('p',first?'alert':'',first ? first.name+' · '+km(first.gap) :
             loadingAlerts?'Đang tải cảnh báo…':alertFailure?'Chưa tải được cảnh báo':'Chưa ghi nhận cảnh báo gần đây'));
     }
@@ -565,7 +746,8 @@ $('home').onclick=()=>{close();reset();atlas.focus(selected.point,15);render();}
 $('close').onclick=close;
 $('shade').onclick=e=>{ if (e.target===$('shade')) close(); };
 window.exploreBack = () => {
-    if (!$('shade').hidden) close();
+    if (searchSession && searchSession.from) planner();
+    else if (!$('shade').hidden) close();
     else if (tracking || pendingFix) { stopAndRender(); $('toast').hidden=true; }
     else if (screen!=='map' || picking) $('home').click();
     else return false;

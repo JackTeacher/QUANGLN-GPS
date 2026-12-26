@@ -117,6 +117,6 @@ const Roads = (() => {
         const candidates = items.filter(i => i.type === 'limit' && i.gap < 15);
         return candidates.length && candidates.every(i => i.value === candidates[0].value) ? candidates[0].value : null;
     }
-    return {valid, distance, route, guidance, parseAlerts, nearby, speedLimit};
+    return {valid, distance, project, route, guidance, parseAlerts, nearby, speedLimit};
 })();
 if (typeof module !== 'undefined') module.exports = Roads;
