@@ -15,17 +15,10 @@ import android.location.LocationManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
-import android.text.Editable;
 import android.text.InputType;
-import android.text.TextWatcher;
-import android.util.TypedValue;
 import android.view.Gravity;
-import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.WindowManager;
-import android.view.inputmethod.EditorInfo;
-import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.ImageView;
@@ -35,11 +28,6 @@ import android.widget.RadioGroup;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import java.util.Locale;
-import java.util.List;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.FutureTask;
 
 public class MainActivity extends Activity {
     private static final int INK = 0xff162e27, GREEN = 0xff145446, MUTED = 0xff52685f;
@@ -56,12 +44,13 @@ public class MainActivity extends Activity {
     private static final int MOTION_PERMISSION = 2;
     private PositionMap positionMap;
     private AppUpdates updates;
-    private Button sourceButton;
+    private AlertDialog simulator;
+    private DeviceLocation device;
+    private android.media.ToneGenerator tone;
+    private boolean tracking;
+    private static final int LOCATION_PERMISSION = 3;
     private static final String[] MAP_STYLES = {"liberty", "osm", "satellite", "topo", "bright", "positron", "dark"};
     private int mapIndex;
-    private final ExecutorService searchWorker = Executors.newSingleThreadExecutor();
-    private AlertDialog searchDialog;
-    private FutureTask<List<PlaceSearch>> pendingSearch;
     private final Runnable onSessionChange = this::showState;
 
     @Override protected void onCreate(Bundle state) {
@@ -85,9 +74,6 @@ public class MainActivity extends Activity {
             longitude = GpsService.active.longitude;
         }
         LinearLayout root = column();
-        ScrollView scroll = new ScrollView(this);
-        scroll.setFillViewport(true);
-        scroll.setBackgroundColor(PAPER);
         if (Build.VERSION.SDK_INT >= 35) {
             root.setOnApplyWindowInsetsListener((v, insets) -> {
                 android.graphics.Insets safe = insets.getInsets(android.view.WindowInsets.Type.systemBars()
@@ -97,24 +83,21 @@ public class MainActivity extends Activity {
             });
         }
         setContentView(root);
-        root.addView(scroll, new LinearLayout.LayoutParams(MATCH, 0, 1));
+        positionMap = new PositionMap(this, latitude, longitude, MAP_STYLES[mapIndex], state, this::setPoint, this::mapAction);
+        root.addView(positionMap, MATCH, MATCH);
+        device = new DeviceLocation(this, positionMap);
+        createSimulator();
+        refreshPoint();
+        showState();
+    }
+
+    private void createSimulator() {
         LinearLayout page = column();
-        page.setPadding(dp(16), dp(10), dp(16), dp(12));
-        scroll.addView(page);
-
-        LinearLayout header = row();
-        ImageView icon = new ImageView(this);
-        icon.setImageResource(R.drawable.target_icon);
-        header.addView(icon, dp(36), dp(36));
-        TextView title = label(getString(R.string.app_name), 22, INK, true);
-        title.setMaxLines(1);
-        title.setAutoSizeTextTypeUniformWithConfiguration(14, 22, 1, TypedValue.COMPLEX_UNIT_SP);
-        title.setPadding(dp(10), 0, 0, 0);
-        header.addView(title, flex());
-        Button setup = button(getString(R.string.settings), false, v -> showSettings());
-        header.addView(setup);
-        page.addView(header);
-
+        page.setPadding(dp(18), dp(12), dp(18), dp(12));
+        LinearLayout readout = row();
+        latValue = coordinate(readout, "VĨ ĐỘ");
+        lonValue = coordinate(readout, "KINH ĐỘ");
+        page.addView(readout);
         RadioGroup modes = new RadioGroup(this);
         modes.setOrientation(LinearLayout.HORIZONTAL);
         modes.setBackground(shape(WHITE, BORDER, 12));
@@ -128,47 +111,60 @@ public class MainActivity extends Activity {
         stepLength = button("", false, v -> editStepLength());
         stepSettings.addView(stepLength);
         add(page, stepSettings, 8);
-        Button search = button("Tìm vị trí", false, v -> openSearch());
-        search.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.search_icon, 0, 0, 0);
-        search.setCompoundDrawablePadding(dp(10));
-        search.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
-        add(page, search, 10);
-        LinearLayout card = column();
-        card.setBackground(shape(WHITE, BORDER, 18));
-        card.setClipToOutline(true);
-        add(page, card, 8);
-        positionMap = new PositionMap(this, latitude, longitude, MAP_STYLES[mapIndex], state, this::setPoint);
-        int mapHeight = Math.max(218, Math.min(420, getResources().getConfiguration().screenHeightDp - 400));
-        card.addView(positionMap, MATCH, dp(mapHeight));
-        LinearLayout readout = row();
-        readout.setPadding(dp(12), dp(8), dp(12), dp(8));
-        latValue = coordinate(readout, "VĨ ĐỘ");
-        lonValue = coordinate(readout, "KINH ĐỘ");
-        card.addView(readout);
-        LinearLayout tools = row();
-        sourceButton = button("", false, v -> chooseMap());
-        sourceButton.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.layers_icon, 0, 0, 0);
-        sourceButton.setCompoundDrawablePadding(dp(5));
-        sourceButton.setPadding(dp(10), dp(8), dp(10), dp(8));
-        showSource();
-        tools.addView(sourceButton, flex());
-        LinearLayout.LayoutParams inputParams = flex();
-        inputParams.leftMargin = dp(8);
-        tools.addView(button("Nhập tọa độ", false, v -> editPoint()), inputParams);
-        add(page, tools, 10);
-
-        LinearLayout footer = column();
-        footer.setPadding(dp(16), dp(6), dp(16), dp(10));
-        root.addView(footer);
         status = label("", 14, GREEN, true);
-        add(footer, status, 0);
+        add(page, status, 4);
         toggle = button("", true, v -> toggleSession());
-        add(footer, toggle, 6);
+        add(page, toggle, 6);
         error = label("", 15, 0xff9c3829, false);
         error.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        add(footer, error, 6);
-        refreshPoint();
-        showState();
+        add(page, error, 6);
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(page);
+        simulator = new AlertDialog.Builder(this).setTitle("Giả lập GPS").setView(scroll)
+                .setNegativeButton("Đóng", null)
+                .setNeutralButton("Nhập tọa độ", (d, w) -> editPoint()).create();
+    }
+
+    private void mapAction(String action) {
+        switch (action) {
+            case "settings": showSettings(); break;
+            case "layers": chooseMap(); break;
+            case "coordinates": editPoint(); break;
+            case "mock": showState(); simulator.show(); break;
+            case "locate":
+            case "track":
+                tracking = action.equals("track");
+                if (GpsService.active != null) {
+                    positionMap.locationError("Dừng giả lập GPS trước khi dùng vị trí thật.");
+                } else if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+                    requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,
+                            Manifest.permission.ACCESS_COARSE_LOCATION}, LOCATION_PERMISSION);
+                } else device.start(tracking);
+                break;
+            case "stop": device.stop(); break;
+            case "chime":
+                if (device.isTracking()) {
+                    try {
+                        if (tone == null) tone = new android.media.ToneGenerator(android.media.AudioManager.STREAM_MUSIC, 55);
+                        tone.startTone(android.media.ToneGenerator.TONE_PROP_BEEP2, 300);
+                    } catch (RuntimeException ignored) { /* Audio may be unavailable. */ }
+                }
+                break;
+            case "fines":
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(
+                            "https://csgt.bocongan.gov.vn/tra-cuu-phat-nguoi")));
+                } catch (ActivityNotFoundException ex) {
+                    android.widget.Toast.makeText(this, "Cần trình duyệt để mở trang Cục CSGT.", android.widget.Toast.LENGTH_LONG).show();
+                }
+                break;
+        }
+    }
+
+    @Override public void onBackPressed() {
+        positionMap.evaluateJavascript("window.exploreBack && window.exploreBack()", handled -> {
+            if (!"true".equals(handled) && !isFinishing()) super.onBackPressed();
+        });
     }
 
     private RadioButton mode(String text, boolean enableWalking) {
@@ -207,6 +203,12 @@ public class MainActivity extends Activity {
 
     @Override public void onRequestPermissionsResult(int request, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(request, permissions, results);
+        if (request == LOCATION_PERMISSION) {
+            if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED)
+                device.start(tracking);
+            else positionMap.locationError("Cần quyền vị trí chính xác. Bạn vẫn có thể chọn điểm trên bản đồ.");
+            return;
+        }
         if (request != MOTION_PERMISSION) return;
         // When denied, the tracker can still estimate steps with the accelerometer.
         boolean start = awaitingStart;
@@ -290,12 +292,6 @@ public class MainActivity extends Activity {
                 .setNegativeButton(R.string.close, null).show();
     }
 
-    private void showSource() {
-        String name = getResources().getStringArray(R.array.map_names)[mapIndex];
-        sourceButton.setText(name);
-        sourceButton.setContentDescription(getString(R.string.map_button, name));
-    }
-
     private void chooseMap() {
         new AlertDialog.Builder(this).setTitle(R.string.map_title)
                 .setSingleChoiceItems(R.array.map_options, mapIndex, (dialog, index) -> {
@@ -304,7 +300,6 @@ public class MainActivity extends Activity {
                         String style = MAP_STYLES[index];
                         prefs.edit().putString("mapStyle", style).apply();
                         positionMap.useStyle(style);
-                        showSource();
                     }
                     dialog.dismiss();
                 })
@@ -365,6 +360,8 @@ public class MainActivity extends Activity {
     private void showState() {
         GpsService service = GpsService.active;
         boolean active = service != null;
+        if (active) device.stop();
+        positionMap.mockState(active);
         if (active) {
             walking = service.walking();
             if (latitude != service.latitude || longitude != service.longitude) {
@@ -389,104 +386,10 @@ public class MainActivity extends Activity {
     private void setPoint(double lat, double lon) {
         latitude = lat;
         longitude = lon;
+        prefs.edit().putLong("latitude", Double.doubleToRawLongBits(lat))
+                .putLong("longitude", Double.doubleToRawLongBits(lon)).apply();
         if (GpsService.active != null) GpsService.active.move(lat, lon);
         refreshPoint();
-    }
-
-    private void openSearch() {
-        LinearLayout fields = column();
-        fields.setPadding(dp(20), dp(8), dp(20), 0);
-        EditText query = new EditText(this);
-        query.setHint("Tên địa điểm hoặc địa chỉ");
-        query.setSingleLine(true);
-        query.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
-        fields.addView(query);
-        TextView feedback = label("", 14, MUTED, false);
-        feedback.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        fields.addView(feedback);
-        LinearLayout results = column();
-        ScrollView list = new ScrollView(this);
-        list.addView(results);
-        fields.addView(list, new LinearLayout.LayoutParams(MATCH, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        add(fields, label("Photon · © OpenStreetMap contributors", 12, MUTED, false), 8);
-
-        AlertDialog dialog = new AlertDialog.Builder(this).setTitle("Tìm vị trí").setView(fields)
-                .setNegativeButton("Đóng", null).setPositiveButton("Tìm", null).create();
-        searchDialog = dialog;
-        dialog.setOnDismissListener(d -> {
-            cancelSearch();
-            searchDialog = null;
-        });
-        query.requestFocus();
-        dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE
-                | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
-        dialog.show();
-        Button submit = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
-        submit.setEnabled(false);
-        query.addTextChangedListener(new TextWatcher() {
-            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
-            @Override public void onTextChanged(CharSequence s, int start, int before, int count) { }
-            @Override public void afterTextChanged(Editable text) {
-                cancelSearch();
-                results.removeAllViews();
-                feedback.setText("");
-                submit.setEnabled(!text.toString().trim().isEmpty());
-            }
-        });
-        query.setOnEditorActionListener((v, action, event) -> {
-            if (action != EditorInfo.IME_ACTION_SEARCH && (event == null
-                    || event.getKeyCode() != KeyEvent.KEYCODE_ENTER || event.getAction() != KeyEvent.ACTION_DOWN))
-                return false;
-            if (submit.isEnabled()) submit.performClick();
-            return true;
-        });
-        submit.setOnClickListener(v -> {
-            String text = query.getText().toString().trim();
-            submit.setEnabled(false);
-            getSystemService(InputMethodManager.class).hideSoftInputFromWindow(query.getWindowToken(), 0);
-            feedback.setText(R.string.searching);
-            results.removeAllViews();
-            list.scrollTo(0, 0);
-            pendingSearch = new FutureTask<List<PlaceSearch>>(() -> PlaceSearch.find(text)) {
-                @Override protected void done() {
-                    runOnUiThread(() -> {
-                        if (pendingSearch != this || isCancelled() || !dialog.isShowing()) return;
-                        pendingSearch = null;
-                        submit.setEnabled(true);
-                        try {
-                            List<PlaceSearch> matches = get();
-                            feedback.setText(matches.isEmpty() ? R.string.search_empty : R.string.search_select);
-                            for (PlaceSearch place : matches) addSearchResult(results, place, dialog);
-                        } catch (ExecutionException | InterruptedException e) {
-                            feedback.setText(R.string.search_failed);
-                        }
-                    });
-                }
-            };
-            searchWorker.execute(pendingSearch);
-        });
-    }
-
-    private void addSearchResult(LinearLayout results, PlaceSearch place, AlertDialog dialog) {
-        LinearLayout item = column();
-        item.setBackground(new RippleDrawable(ColorStateList.valueOf(0x22648270),
-                shape(WHITE, BORDER, 10), null));
-        item.setPadding(dp(12), dp(10), dp(12), dp(10));
-        item.setMinimumHeight(dp(48));
-        item.setFocusable(true);
-        item.addView(label(place.name, 16, GREEN, true));
-        if (!place.address.isEmpty()) add(item, label(place.address, 14, MUTED, false), 2);
-        item.setOnClickListener(v -> {
-            setPoint(place.latitude, place.longitude);
-            positionMap.centerOn(place.latitude, place.longitude, true);
-            dialog.dismiss();
-        });
-        add(results, item, 8);
-    }
-
-    private void cancelSearch() {
-        if (pendingSearch != null) pendingSearch.cancel(true);
-        pendingSearch = null;
     }
 
     private static String degrees(double n) { return String.format(Locale.US, "%.6f", n); }
@@ -567,6 +470,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onStop() {
         if (GpsService.stateChanged == onSessionChange) GpsService.stateChanged = null;
+        if (device.stop()) positionMap.locationError("Đã dừng định vị khi rời ứng dụng.");
         super.onStop();
     }
 
@@ -589,8 +493,9 @@ public class MainActivity extends Activity {
 
     @Override protected void onDestroy() {
         updates.close();
-        if (searchDialog != null) searchDialog.dismiss();
-        searchWorker.shutdownNow();
+        device.stop();
+        if (tone != null) tone.release();
+        simulator.dismiss();
         ((ViewGroup) positionMap.getParent()).removeView(positionMap);
         positionMap.removeJavascriptInterface("PointPicker");
         positionMap.destroy();
@@ -602,7 +507,7 @@ public class MainActivity extends Activity {
         TextView name = label(caption, 11, MUTED, true);
         name.setLetterSpacing(0.12f);
         block.addView(name);
-        TextView value = label("", 19, INK, false);
+        TextView value = label("", 15, INK, false);
         value.setTypeface(Typeface.MONOSPACE);
         block.addView(value);
         parent.addView(block, flex());

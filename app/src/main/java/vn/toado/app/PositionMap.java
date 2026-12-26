@@ -20,14 +20,18 @@ final class PositionMap extends WebView {
     private static final String HOST = "appassets.androidplatform.net";
     private static final String PAGE = "https://" + HOST + "/map/index.html";
     private final Listener listener;
+    private final java.util.function.Consumer<String> action;
+    private boolean mocking;
     private double latitude, longitude, centerLat, centerLon, zoom;
     private String mapStyle;
     private boolean ready;
 
     @SuppressLint("SetJavaScriptEnabled")
-    PositionMap(Context context, double lat, double lon, String style, Bundle state, Listener listener) {
+    PositionMap(Context context, double lat, double lon, String style, Bundle state, Listener listener,
+                java.util.function.Consumer<String> action) {
         super(context);
         this.listener = listener;
+        this.action = action;
         latitude = lat;
         longitude = lon;
         centerLat = state == null ? lat : state.getDouble("mapLat", lat);
@@ -37,6 +41,7 @@ final class PositionMap extends WebView {
         getSettings().setUserAgentString(getSettings().getUserAgentString()
                 + " QUANGLN-GPS/" + BuildConfig.VERSION_NAME + " (" + BuildConfig.APPLICATION_ID + ")");
         getSettings().setJavaScriptEnabled(true);
+        getSettings().setDomStorageEnabled(true);
         getSettings().setAllowFileAccess(false);
         getSettings().setAllowContentAccess(false);
         setWebViewClient(new WebViewClient() {
@@ -78,6 +83,7 @@ final class PositionMap extends WebView {
                         .getBoolean("map3d", false);
                 evaluateJavascript("window.startMap(" + latitude + "," + longitude + "," + centerLat
                         + "," + centerLon + "," + zoom + "," + JSONObject.quote(mapStyle) + "," + threeD + ")", null);
+                evaluateJavascript("window.initExplore(" + latitude + "," + longitude + "," + mocking + ")", null);
             }
         });
         addJavascriptInterface(new Bridge(), "PointPicker");
@@ -85,6 +91,9 @@ final class PositionMap extends WebView {
     }
 
     private final class Bridge {
+        @JavascriptInterface public void action(String name) {
+            if (name != null) post(() -> { if (isAttachedToWindow()) action.accept(name); });
+        }
         @JavascriptInterface public void viewMode(boolean enabled) {
             getContext().getSharedPreferences("point", Context.MODE_PRIVATE)
                     .edit().putBoolean("map3d", enabled).apply();
@@ -107,16 +116,30 @@ final class PositionMap extends WebView {
         }
     }
 
-    void centerOn(double lat, double lon) {
-        centerOn(lat, lon, false);
+    void mockState(boolean active) {
+        if (mocking == active) return;
+        mocking = active;
+        if (ready) evaluateJavascript("window.mockChanged(" + active + ")", null);
     }
 
-    void centerOn(double lat, double lon, boolean zoomToPlace) {
+    void locationError(String text) {
+        if (ready) evaluateJavascript("window.locationFailed(" + JSONObject.quote(text) + ")", null);
+    }
+
+    void fix(android.location.Location point) {
+        if (!ready) return;
+        double speed = point.hasSpeed() && point.getSpeed() >= 0 && point.getSpeed() < 150
+                && (!point.hasSpeedAccuracy() || point.getSpeedAccuracyMetersPerSecond() < 3)
+                ? point.getSpeed() * 3.6 : -1;
+        evaluateJavascript("window.deviceFix(" + point.getLatitude() + "," + point.getLongitude() + ","
+                + speed + "," + point.getAccuracy() + ")", null);
+    }
+
+    void centerOn(double lat, double lon) {
         latitude = centerLat = lat;
         longitude = centerLon = lon;
-        if (zoomToPlace) zoom = 17;
-        if (ready) evaluateJavascript("window.centerOn(" + lat + "," + lon
-                + (zoomToPlace ? "," + zoom : "") + ")", null);
+        zoom = 17;
+        if (ready) evaluateJavascript("window.nativePoint(" + lat + "," + lon + ")", null);
     }
 
     void trackPoint(double lat, double lon) {

@@ -1,6 +1,6 @@
 # QUANGLN GPS
 
-Ứng dụng Android giúp chọn vị trí trên bản đồ và phát GPS giả lập ở chế độ **Cố định** hoặc **Theo bước chân**. Tác giả **Lương Ngọc Quảng**.
+Ứng dụng Android để tìm địa điểm, xem tuyến đường, theo dõi cảnh báo giao thông và giả lập GPS. Tác giả **Lương Ngọc Quảng**.
 
 [Tải APK đã phát hành](https://github.com/JackTeacher/QUANGLN-GPS/releases/latest) · [Lịch sử thay đổi](CHANGELOG.md)
 
@@ -14,7 +14,16 @@
 
 Nhánh `main` có thể có tính năng mới hơn APK công khai. Các bản trước 1.0.2 chưa có lịch sử mã nguồn trong kho này.
 
-## Sử dụng
+## Sử dụng bản 1.1.0
+
+1. Gõ tên hoặc địa chỉ vào thanh tìm kiếm, chọn một danh mục quanh ghim hoặc chạm lên bản đồ. Dùng biểu tượng đánh dấu để lưu một địa điểm.
+2. Chọn **Chỉ đường**, sau đó chọn ô tô hoặc đi bộ và điểm xuất phát. **Các bước** hiển thị hướng dẫn từng chặng. **Dẫn đường** cập nhật theo vị trí thật khi ứng dụng đang mở.
+3. Chọn **Cảnh báo** để kiểm tra khu vực gần ghim. **Khi di chuyển** dùng vị trí thật, có tùy chọn báo âm. Cảnh báo dựa trên khoảng cách đến các điểm quanh bạn, có thể gồm đường song song hoặc chiều ngược lại. Dữ liệu không thay thế biển báo thực tế.
+4. **Phạt nguội** mở trang của Cục CSGT trong trình duyệt để tự tra cứu. Ứng dụng không lưu biển số hay tự nhận kết quả vi phạm.
+
+Mục **Giả lập GPS** giữ hai chế độ trước đây. Hãy dừng giả lập trước khi định vị thật. Khi giả lập đang chạy, chọn địa điểm mới sẽ đổi cả vị trí giả lập. Chỉ cần bật tùy chọn nhà phát triển nếu dùng tính năng giả lập.
+
+## Giả lập GPS trên bản OTA 1.0.0
 
 1. Cài APK trên Android 8.0 trở lên. Trong **Tùy chọn nhà phát triển**, chọn **QUANGLN GPS** làm ứng dụng vị trí giả.
 2. Chọn **Tìm vị trí**, chạm hoặc kéo ghim trên bản đồ, hoặc nhập tọa độ.
@@ -36,6 +45,8 @@ APK nằm tại `app/build/outputs/apk/debug/app-debug.apk`. Trên macOS hoặc 
 Khóa ký nằm trên máy tác giả. APK tự biên dịch với khóa khác sẽ không cài đè được bản chính thức. Công cụ `publish-ota.ps1` kiểm tra chứng chỉ trước khi phát hành và đính kèm `CHANGELOG.md` cùng APK. Việc đẩy mã lên nhánh `main` không tự phát hành OTA.
 
 ## Dữ liệu và thư viện
+
+Tìm kiếm gửi từ khóa tới Photon. [OSRM](https://routing.openstreetmap.de/) nhận tọa độ đầu và cuối để tính đường. [Overpass](https://overpass-api.de/) nhận tọa độ vùng cần tra cứu khi tìm quanh ghim hoặc bật cảnh báo. Khi theo dõi, vùng cảnh báo được tải lại sau khi di chuyển khoảng 650 m hoặc sau 3 phút. Thời gian đi dự kiến không tính ùn tắc trực tiếp. Các dịch vụ công cộng có thể giới hạn số lần truy vấn. Danh sách địa điểm đã lưu và lịch sử tìm kiếm nằm trên thiết bị.
 
 Ứng dụng cần mạng để tải bản đồ và tìm địa điểm. Tìm kiếm dùng [Photon](https://photon.komoot.io/). Bản đồ dùng [OpenFreeMap](https://openfreemap.org/), [OpenStreetMap](https://www.openstreetmap.org/copyright), [OpenTopoMap](https://opentopomap.org/about), [Sentinel-2 cloudless của EOX](https://cloudless.eox.at/) và [dữ liệu độ cao Mapzen](https://github.com/tilezen/joerd/blob/master/docs/attribution.md).
 

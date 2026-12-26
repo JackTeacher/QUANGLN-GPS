@@ -3,6 +3,22 @@
 Các phiên bản được xếp từ mới đến cũ. Mã Android (`versionCode`) dùng để xác định thứ tự cập nhật khi cài APK.
 Bạn có thể đối chiếu các bản đã phát hành tại [GitHub Releases](https://github.com/JackTeacher/QUANGLN-GPS/releases).
 
+## 1.1.0 — Mã Android 9
+
+### Tìm địa điểm và chỉ đường
+
+- Dùng bản đồ toàn màn hình với thanh tìm kiếm và các lối tắt đến quán cà phê, quán ăn, trạm xăng, bãi đỗ xe và bệnh viện trong bán kính 1,5 km quanh ghim.
+- Lưu, đặt tên địa điểm và xem lại tối đa 8 địa điểm đã chọn gần đây trên máy.
+- Tính tuyến ô tô hoặc đi bộ bằng OSRM. Chọn điểm đi trên bản đồ, tìm theo tên hoặc dùng GPS thật. Xem đường đi, quãng đường, thời gian ước tính và danh sách từng bước rẽ.
+- Trong lúc dẫn đường, xem bước rẽ kế tiếp và quãng đường còn lại. Nếu lệch tuyến, có thể tính lại từ vị trí hiện tại.
+
+### Cảnh báo và GPS
+
+- Xem biển báo, đèn tín hiệu, điểm giám sát tốc độ và giới hạn tốc độ được ghi nhận trên OpenStreetMap trong bán kính 1,2 km. Dữ liệu cộng đồng có thể thiếu hoặc cũ.
+- Hiển thị tốc độ khi điện thoại cung cấp phép đo phù hợp. Có thể bật âm báo khi gần điểm giám sát hoặc vượt mức tham khảo trên đường gần nhất. Luôn tuân theo biển báo thực tế.
+- Mục **Phạt nguội** mở [trang tra cứu của Cục CSGT](https://csgt.bocongan.gov.vn/tra-cuu-phat-nguoi). Người dùng tự nhập thông tin trên trang này. Ứng dụng không tự kiểm tra vi phạm.
+- Chuyển hai chế độ giả lập vào mục **Giả lập GPS**. Định vị thật cần quyền vị trí chính xác, dừng khi rời màn hình ứng dụng và từ chối vị trí giả lập.
+
 ## 1.0.2 — Mã Android 8
 
 ### Bản đồ 2D và 3D

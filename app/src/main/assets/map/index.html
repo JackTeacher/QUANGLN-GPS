@@ -6,19 +6,52 @@
     <link rel="stylesheet" href="vendor/ol.css">
     <link rel="stylesheet" href="vendor/maplibre-gl.css">
     <link rel="stylesheet" href="map.css">
+    <link rel="stylesheet" href="explore.css">
     <script defer src="vendor/ol.js"></script>
     <script defer src="vendor/olms.js"></script>
     <script defer src="vendor/maplibre-gl.js"></script>
     <script defer src="flat.js"></script>
     <script defer src="map.js"></script>
+    <script defer src="roads.js"></script>
+    <script defer src="explore.js"></script>
 </head>
 <body>
+    <section id="viewport">
     <main id="map" aria-label="Bản đồ chọn vị trí GPS"></main>
+    <header>
+        <div class="finder">
+            <button id="search"><span data-icon="search"></span>Tìm địa điểm, địa chỉ</button>
+            <button id="gear" aria-label="Thiết lập" data-icon="gear"></button>
+        </div>
+        <div id="categories"></div>
+    </header>
     <div id="modes" role="group" aria-label="Góc nhìn bản đồ">
         <button id="flat" aria-pressed="true">2D</button>
         <button id="perspective" aria-pressed="false">3D</button>
     </div>
     <div id="pin" role="img" aria-label="Ghim vị trí đã chọn"><i></i></div>
     <div id="message" role="status"><span>Đang tải bản đồ…</span> <button hidden>Thử lại</button></div>
+    <aside>
+        <button id="layers" aria-label="Chọn bản đồ nền" data-icon="layers"></button>
+        <button id="locate" aria-label="Vị trí của tôi" data-icon="locate"></button>
+    </aside>
+    <div id="guide" hidden></div>
+    <div id="toast" role="status" hidden></div>
+    </section>
+    <section id="sheet">
+        <div id="summary"></div>
+        <nav>
+            <button id="home" class="on"><span data-icon="map"></span>Bản đồ</button>
+            <button id="saved"><span data-icon="save"></span>Đã lưu</button>
+            <button id="fines"><span data-icon="ticket"></span>Phạt nguội</button>
+            <button id="mock"><span data-icon="gps"></span>Giả lập GPS</button>
+        </nav>
+    </section>
+    <div id="shade" hidden>
+        <section id="dialog" role="dialog" aria-modal="true" aria-labelledby="heading">
+            <div class="title"><h2 id="heading"></h2><button id="close" aria-label="Đóng" data-icon="close"></button></div>
+            <div id="panel"></div>
+        </section>
+    </div>
 </body>
 </html>

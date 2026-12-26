@@ -5,21 +5,11 @@
     <string name="check_updates">Kiểm tra cập nhật</string>
     <string name="about">Thông tin ứng dụng</string>
     <string name="about_version">Phiên bản %1$s</string>
-    <string name="about_description">Chọn một điểm trên bản đồ để giả lập vị trí GPS cố định hoặc di chuyển theo bước chân.</string>
+    <string name="about_description">Tìm địa điểm, xem chỉ đường và cảnh báo giao thông. Bạn cũng có thể giả lập GPS cố định hoặc theo bước chân.</string>
     <string name="author_label">Tác giả</string>
     <string name="author_name" translatable="false">Lương Ngọc Quảng</string>
     <string name="close">Đóng</string>
     <string name="map_title">Chọn bản đồ nền</string>
-    <string name="map_button">Chọn bản đồ nền. Đang dùng %1$s</string>
-    <string-array name="map_names">
-        <item>Đường phố</item>
-        <item>OSM</item>
-        <item>Vệ tinh</item>
-        <item>Địa hình</item>
-        <item>Tươi sáng</item>
-        <item>Tối giản</item>
-        <item>Ban đêm</item>
-    </string-array>
     <string-array name="map_options">
         <item>Đường phố · Liberty</item>
         <item>OpenStreetMap</item>
@@ -30,8 +20,4 @@
         <item>Ban đêm · Dark</item>
     </string-array>
     <string name="step_length">%1$d cm/bước</string>
-    <string name="searching">Đang tìm…</string>
-    <string name="search_empty">Không tìm thấy. Thử thêm tên quận hoặc thành phố.</string>
-    <string name="search_select">Chọn một kết quả để đặt ghim.</string>
-    <string name="search_failed">Chưa tải được kết quả. Kiểm tra mạng rồi nhấn Tìm để thử lại.</string>
 </resources>

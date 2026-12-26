@@ -10,8 +10,7 @@ function startFlatMap(lat, lon, centerLat, centerLon, zoom, style) {
     function pick(coordinate) {
         const [lon, lat] = ol.proj.toLonLat(coordinate);
         if (Math.abs(lat) > mercatorLimit) return;
-        marker.setPosition(coordinate);
-        PointPicker.picked(lat, lon);
+        window.mapPicked([lon, lat]);
     }
 
     window.centerOn = function (lat, lon, zoom) {
@@ -69,6 +68,35 @@ function startFlatMap(lat, lon, centerLat, centerLon, zoom, style) {
     map = new ol.Map({target: 'map', view, overlays: [marker],
         controls: ol.control.defaults.defaults({rotate: false, attributionOptions: {collapsible: false}})});
     marker.setPosition(project(lat, lon));
+    const lines = new ol.source.Vector();
+    map.addLayer(new ol.layer.Vector({source:lines, zIndex:10, style:[
+        new ol.style.Style({stroke:new ol.style.Stroke({color:'#fff',width:9})}),
+        new ol.style.Style({stroke:new ol.style.Stroke({color:'#2268ec',width:5.5})})
+    ]}));
+    let badges = [], me;
+    const xy = p => project(p[1],p[0]);
+    function badge(item) {
+        const dot = new ol.Overlay({element:window.roadBadge(item), positioning:'center-center', stopEvent:false});
+        dot.setPosition(xy(item.point));
+        map.addOverlay(dot);
+        return dot;
+    }
+    window.atlas = {
+        pin:p => marker.setPosition(xy(p)),
+        focus(p, level) { view.setCenter(xy(p)); if (level) view.setZoom(level + 1); },
+        user(p) {
+            if (me && !p) { map.removeOverlay(me); me = null; }
+            if (p) { if (me) me.setPosition(xy(p)); else me = badge({point:p, type:'here'}); }
+        },
+        badges(items) { badges.forEach(m => map.removeOverlay(m)); badges = items.map(badge); },
+        route(line, fit) {
+            lines.clear();
+            if (!line.length) return;
+            const shape = new ol.geom.LineString(line.map(xy));
+            lines.addFeature(new ol.Feature(shape));
+            if (fit) view.fit(shape, {padding:[Math.min(152,map.getSize()[1]*.38),62,60,48], maxZoom:17});
+        }
+    };
     map.on('singleclick', e => pick(e.coordinate));
     map.on('moveend', () => {
         const [x, y] = ol.proj.toLonLat(view.getCenter());

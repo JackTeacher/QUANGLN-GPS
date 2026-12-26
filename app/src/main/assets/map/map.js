@@ -111,7 +111,7 @@ window.startMap = function (lat, lon, centerLat, centerLon, zoom, style, threeD)
         startFlatMap(lat, lon, centerLat, centerLon, zoom, style);
         return;
     }
-    map.addControl(new maplibregl.NavigationControl({visualizePitch: true}), 'top-left');
+    map.addControl(new maplibregl.NavigationControl({showZoom:false, visualizePitch:true}), 'top-left');
     map.addControl(new maplibregl.AttributionControl({compact: false}));
     const marker = new maplibregl.Marker({element: pin, anchor: 'bottom', draggable: true,
         pitchAlignment: 'viewport', rotationAlignment: 'viewport', subpixelPositioning: true})
@@ -120,8 +120,7 @@ window.startMap = function (lat, lon, centerLat, centerLon, zoom, style, threeD)
     function pick(point) {
         const p = point.wrap();
         if (Math.abs(p.lat) > mercatorLimit) return;
-        marker.setLngLat(p);
-        PointPicker.picked(p.lat, p.lng);
+        window.mapPicked([p.lng, p.lat]);
     }
     marker.on('dragstart', () => dragging = true);
     marker.on('dragend', () => {
@@ -148,9 +147,47 @@ window.startMap = function (lat, lon, centerLat, centerLon, zoom, style, threeD)
                 p.y < 48 || p.y > canvas.clientHeight - 22)) map.setCenter([x, y]);
     };
 
-    let styleReady = false;
+    let routeLine = [], badges = [], me, styleReady = false;
+    function drawRoute() {
+        if (!styleReady) return;
+        const data = {type:'FeatureCollection', features:routeLine.length ? [
+            {type:'Feature', properties:{}, geometry:{type:'LineString', coordinates:routeLine}}
+        ] : []};
+        const source = map.getSource('trip');
+        if (source) { source.setData(data); return; }
+        if (!routeLine.length) return;
+        map.addSource('trip', {type:'geojson', data});
+        for (const [id, color, width] of [['edge','#ffffff',9],['line','#2268ec',5.5]]) {
+            map.addLayer({id:'trip-' + id, type:'line', source:'trip',
+                layout:{'line-cap':'round','line-join':'round'}, paint:{'line-color':color,'line-width':width}});
+        }
+    }
+    function badge(item) {
+        return new maplibregl.Marker({element:window.roadBadge(item), anchor:'center'})
+            .setLngLat(item.point).addTo(map);
+    }
+    window.atlas = {
+        pin:p => marker.setLngLat(p),
+        focus:(p, level) => map.jumpTo({center:p, zoom:level || map.getZoom()}),
+        user(p) {
+            if (me && !p) { me.remove(); me = null; }
+            if (p) { if (me) me.setLngLat(p); else me = badge({point:p, type:'here'}); }
+        },
+        badges(items) { badges.forEach(m => m.remove()); badges = items.map(badge); },
+        route(line, fit) {
+            routeLine = line;
+            drawRoute();
+            if (line.length && fit) {
+                const bounds = new maplibregl.LngLatBounds();
+                line.forEach(p => bounds.extend(p));
+                map.fitBounds(bounds, {duration:0, maxZoom:16, padding:{
+                    left:48, right:62, top:Math.min(152,map.getContainer().clientHeight * .38), bottom:60}});
+            }
+        }
+    };
     function updateLayers() {
         styleReady = true;
+        drawRoute();
         if (!map.getLayer('buildings-3d')) return;
         map.setLayoutProperty('buildings-3d', 'visibility', threeD ? 'visible' : 'none');
         if (map.getSource('elevation')) map.setTerrain(threeD ? {source: 'elevation', exaggeration: 1.4} : null);
