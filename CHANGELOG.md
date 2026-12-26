@@ -3,6 +3,21 @@
 Các phiên bản được xếp từ mới đến cũ. Mã Android (`versionCode`) dùng để xác định thứ tự cập nhật khi cài APK.
 Bạn có thể đối chiếu các bản đã phát hành tại [GitHub Releases](https://github.com/JackTeacher/QUANGLN-GPS/releases).
 
+## 1.3.0 — Mã Android 12
+
+### Tra cứu miễn phí và dữ liệu TP.HCM
+
+- Bỏ TomTom và ô nhập khóa. Dùng các dịch vụ cộng đồng không cần tài khoản. Có thể mở lớp giao thông của Google Maps, thời gian trong ứng dụng chưa xét kẹt xe.
+- Bổ sung dữ liệu trên máy cho vùng nội thành TP.HCM từ OpenStreetMap, gồm 24.027 bản ghi số nhà, 12.245 mốc đầu hẻm và 20.590 địa điểm.
+- Tìm theo số nhà có dấu hoặc không dấu. Khi thiếu tọa độ chính xác, ứng dụng có thể ước tính từ các mốc cùng bên đường và đánh dấu kết quả để kiểm tra lại.
+
+### Dẫn đường và cảnh báo
+
+- Hiển thị mũi tên, khoảng cách đến lượt rẽ, bước kế tiếp, thời gian còn lại và giờ tới dự kiến. Chuyển động mượt hơn, cho phép kéo bản đồ và bấm định vị để trở về.
+- Thêm **Các bước → Xem thử dẫn đường**. Chế độ này chỉ di chuyển chỉ báo trên bản đồ.
+- Lọc biển báo và đèn theo đoạn tuyến phía trước. Báo sớm khi sắp tới đoạn có giới hạn tốc độ khác, có nút bật tắt âm báo. Khi thiếu dữ liệu, ứng dụng ghi rõ chưa biết giới hạn.
+- Bổ sung dữ liệu dự phòng trên máy cho khu vực nội thành TP.HCM, gồm 5.242 đoạn có thông tin tốc độ và 2.742 điểm giao thông. Dữ liệu tham khảo có thể thiếu hoặc cũ.
+
 ## 1.2.0 — Mã Android 11
 
 ### Tìm địa điểm gần nhất

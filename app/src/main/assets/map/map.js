@@ -163,10 +163,16 @@ window.startMap = function (lat, lon, centerLat, centerLon, zoom, style, threeD)
         }
     }
     function badge(item) {
-        return new maplibregl.Marker({element:window.roadBadge(item), anchor:'center'})
+        return new maplibregl.Marker({element:window.roadBadge(item), anchor:'center', subpixelPositioning:true})
             .setLngLat(item.point).addTo(map);
     }
+    map.on('dragstart',()=>window.pauseFollow && window.pauseFollow());
     window.atlas = {
+        follow(p,first) {
+            map.easeTo({center:p,zoom:16.5,offset:[0,Math.min(55,map.getContainer().clientHeight*.11)],
+                duration:first?0:800,easing:t=>t});
+        },
+        bearing:()=>map.getBearing(),
         pin:p => marker.setLngLat(p),
         places() {
             if (!styleReady || !map.getSource('openmaptiles')) return [];

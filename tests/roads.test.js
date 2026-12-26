@@ -30,4 +30,25 @@ assert.equal(roads.speedLimit(list,40),null);
 assert.equal(roads.speedLimit([...list,{type:'limit',gap:8,value:30}],5),null);
 assert.equal(roads.speedLimit([],5),null);
 assert.throws(()=>roads.parseAlerts({elements:[],remark:'timeout'}));
+const lead=roads.guidance(point,route);
+assert.equal(lead.after.kind,'arrive');
+assert.ok(roads.distance(roads.at(route.line,length/2),[105.855,21.03])<1);
+const sign=(x,y=21.03)=>({type:'sign',point:[x,y]});
+const hazards={points:[sign(105.849),sign(105.851),sign(105.851,21.0303),sign(105.858)],roads:[
+    {line:[[105.8506,21.03],[105.854,21.03]],value:30},
+    {line:[[105.8503,21.029],[105.8503,21.032]],value:40}
+]};
+assert.equal(roads.limitOnRoute(route,lead,hazards,5),null);
+const mid=roads.guidance([105.851,21.03],route);
+assert.equal(roads.limitOnRoute(route,mid,hazards,5),30);
+assert.equal(roads.limitOnRoute(route,mid,hazards,26),null);
+assert.equal(roads.limitOnRoute(route,mid,{roads:[...hazards.roads,{...hazards.roads[0],value:50}]},5),null);
+assert.equal(roads.limitOnRoute(route,{...lead,next:6},{roads:[{line:[point,end],value:50}]},4),null);
+const found=roads.ahead({...route,mode:'car'},lead,hazards,50,5,50);
+assert.deepEqual(found.map(i=>i.type),['limit','sign']);
+assert.equal(found[0].value,30);
+assert.ok(found[0].gap>=50 && found[0].gap<=80);
+assert.equal(roads.ahead(route,lead,hazards,50,40,50).length,0);
+assert.equal(roads.ahead(route,lead,hazards,10,5,null).length,0);
+assert.equal(roads.ahead(route,{off:true},hazards,50,5,null).length,0);
 console.log('Passed route guidance, alerts, speed limits and data failure tests.');

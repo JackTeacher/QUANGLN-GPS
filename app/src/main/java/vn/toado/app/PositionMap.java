@@ -50,12 +50,9 @@ final class PositionMap extends WebView {
                 Uri uri = request.getUrl();
                 if (!HOST.equals(uri.getHost())) return null;
                 String path = uri.getPath();
-                if ("/traffic/route".equals(path) && !request.isForMainFrame()
-                        && "https".equals(uri.getScheme()) && "GET".equals(request.getMethod()))
-                    return TrafficRouting.request(context, uri);
-                if (path == null || !path.matches("/map/(vendor/)?[a-zA-Z0-9_-]+\\.(js|css|html)"))
+                if (path == null || !path.matches("/map/(vendor/)?[a-zA-Z0-9_-]+\\.(js|css|html|json)"))
                     return new WebResourceResponse("text/plain", "UTF-8", null);
-                String type = path.endsWith(".js") ? "application/javascript"
+                String type = path.endsWith(".json") ? "application/json" : path.endsWith(".js") ? "application/javascript"
                         : path.endsWith(".css") ? "text/css" : "text/html";
                 try {
                     WebResourceResponse result = new WebResourceResponse(type, "UTF-8",
@@ -96,8 +93,18 @@ final class PositionMap extends WebView {
     }
 
     private final class Bridge {
-        @JavascriptInterface public boolean trafficEnabled() {
-            return TrafficRouting.enabled(getContext());
+        @JavascriptInterface public void searchMap(String query) {
+            if (query == null || query.isEmpty() || query.length() > 180) return;
+            openMap(Uri.parse("https://www.google.com/maps/search/").buildUpon()
+                    .appendQueryParameter("api", "1").appendQueryParameter("query", query).build());
+        }
+        @JavascriptInterface public void trafficMap(double lat, double lon) {
+            if (!(Math.abs(lat) <= 90 && Math.abs(lon) <= 180)) return;
+            Uri url = Uri.parse("https://www.google.com/maps/@").buildUpon()
+                    .appendQueryParameter("api", "1").appendQueryParameter("map_action", "map")
+                    .appendQueryParameter("center", lat + "," + lon).appendQueryParameter("zoom", "14")
+                    .appendQueryParameter("layer", "traffic").build();
+            openMap(url);
         }
         @JavascriptInterface public boolean canLocate() {
             return getContext().checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)
@@ -108,6 +115,9 @@ final class PositionMap extends WebView {
             Uri url = Uri.parse("https://www.google.com/maps/dir/").buildUpon().appendQueryParameter("api","1")
                     .appendQueryParameter("origin",lat + "," + lon).appendQueryParameter("destination",endLat + "," + endLon)
                     .appendQueryParameter("travelmode","transit").build();
+            openMap(url);
+        }
+        private void openMap(Uri url) {
             post(() -> {
                 if (!isAttachedToWindow()) return;
                 try { getContext().startActivity(new Intent(Intent.ACTION_VIEW, url)); }

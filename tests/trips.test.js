@@ -27,32 +27,17 @@ assert.deepEqual(T.providers('scooter','smart',false),['Valhalla']);
 assert.throws(()=>T.url('scooter',start,end,'smart','OSRM'));
 assert.equal(JSON.parse(new URL(T.url('scooter',start,end,'smart','Valhalla')).searchParams.get('json')).costing,'motor_scooter');
 for (const mode of ['car','foot','bike']) assert.match(T.url(mode,start,end,'smart','OSRM'),new RegExp('routed-'+mode+'/'));
-assert.ok(T.url('car',start,end,'eco','TomTom').includes('type=eco'));
-assert.equal(T.providers('car','smart',true)[0],'TomTom');
+assert.equal(T.providers('car','smart')[0],'OSRM');
 const routes=()=>[
-    {distance:3000,duration:900,delay:420,steps:Array(20)},
-    {distance:3250,duration:570,delay:10,steps:Array(4)},
-    {distance:4000,duration:520,delay:190,steps:Array(8)}
+    {distance:3000,duration:900,steps:Array(20)},
+    {distance:3250,duration:570,steps:Array(4)},
+    {distance:4000,duration:520,steps:Array(8)}
 ];
 assert.equal(T.rank(routes(),'smart','car')[0].distance,3250);
 assert.equal(T.rank(routes(),'eco','car')[0].distance,3250);
 assert.equal(T.rank(routes(),'short','car')[0].distance,3000);
-assert.equal(T.rank(routes(),'traffic','car')[0].distance,3250);
-const offline=routes().map(({delay,...r})=>r);
-assert.equal(T.rank(offline,'traffic','car')[0].duration,520);
-assert.deepEqual(T.providers('bike','smart',true),['OSRM','Valhalla']);
-assert.deepEqual(T.providers('scooter','eco',true),['TomTom','Valhalla']);
-assert.equal(new URL(T.url('scooter',start,end,'traffic','TomTom'),'https://localhost').searchParams.get('mode'),'motorcycle');
-const points=[start,end].map(([longitude,latitude])=>({longitude,latitude}));
-const fixture={routes:[{},{
-    summary:{lengthInMeters:3220,travelTimeInSeconds:600,trafficDelayInSeconds:120},
-    legs:[{points}],guidance:{instructions:[
-        {point:points[0],routeOffsetInMeters:0,maneuver:'DEPART'},
-        {point:points[1],routeOffsetInMeters:3220,maneuver:'ARRIVE'}
-    ]}}]};
-const result=T.parse(fixture,'TomTom','car','traffic')[0];
-assert.equal(result.steps[0].length,3220);
-assert.deepEqual(result.line,[start,end]);
-assert.equal(result.delay,120);
+assert.equal(T.rank(routes(),'traffic','car')[0].distance,4000);
+assert.deepEqual(T.providers('bike','smart'),['OSRM','Valhalla']);
+assert.deepEqual(T.providers('scooter','eco'),['Valhalla']);
 assert.throws(()=>T.parse({routes:[]},'OSRM','foot','short'));
-console.log('Nearest-first search, vehicle profiles, ranking and traffic parsing passed.');
+console.log('Nearest-first search, vehicle profiles, ranking and fallback passed.');

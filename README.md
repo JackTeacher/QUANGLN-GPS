@@ -8,7 +8,8 @@
 
 | Phiên bản | Mã Android | Trạng thái |
 | --- | --- | --- |
-| 1.2.0 | 11 | Mã nguồn trên nhánh `main`, APK xem trước trên máy tác giả |
+| 1.3.0 | 12 | Dữ liệu nội thành TP.HCM, dẫn đường và cảnh báo |
+| 1.2.0 | 11 | Tìm theo khoảng cách và chọn phương tiện |
 | 1.1.1 | 10 | Thông báo cập nhật tự động |
 | [1.1.0](https://github.com/JackTeacher/QUANGLN-GPS/releases/tag/v1.1.0) | 9 | Bản OTA có chỉ đường và cảnh báo |
 | 1.0.2 | 8 | Bản đầu tiên công khai mã nguồn |
@@ -25,24 +26,34 @@ Nếu cấp quyền thông báo, bạn sẽ nhận một thông báo im lặng c
 
 Mở **Thiết lập → Thông báo cập nhật** để đổi chế độ tự động và quản lý quyền Android. **Thiết lập → Kiểm tra cập nhật** vẫn hoạt động khi đã tắt tự động, hẹn nhắc lại hoặc bỏ qua một phiên bản.
 
-## Tìm kiếm và chỉ đường từ bản 1.2.0
+## Tra cứu và dẫn đường từ bản 1.3.0
+
+Ứng dụng dùng các nguồn công cộng miễn phí, không cần nhập khóa API. Các dịch vụ cộng đồng có hạn mức và có thể tạm ngừng. Phần **Chỉ đường** cho phép mở [lớp giao thông Google Maps](https://developers.google.com/maps/documentation/urls/get-started) quanh đích. Việc xem lớp này diễn ra bên ngoài ứng dụng. Phép tính tuyến trong ứng dụng không có thông tin ùn tắc trực tiếp.
+
+### Tìm số nhà
+
+Dữ liệu nội thành TP.HCM được đóng gói sẵn. Khi tìm theo số nhà, ứng dụng kiểm tra các điểm địa chỉ và đầu hẻm trùng tên đường. Nếu thiếu số nhà, ứng dụng có thể nội suy giữa hai mốc chẵn hoặc lẻ tương ứng, cách nhau tối đa 40 số và 180 m. Ví dụ **402 Nguyễn Duy Dương** được ước tính giữa hai đầu hẻm 394 và 404. Điểm này giúp tìm đoạn đường, có thể lệch cổng nhà. Dùng **Đối chiếu trên Google Maps** để tự kiểm tra hoặc điều chỉnh ghim trước khi đi.
+
+### Chọn tuyến
 
 Gõ tên để xem gợi ý gần đến xa trong số kết quả tìm được. Khoảng cách là đường thẳng từ vị trí thật khi có quyền và định vị thành công. Nếu chưa định vị được hoặc đang giả lập, ứng dụng tính từ ghim. Dòng dưới ô tìm kiếm cho biết mốc đang dùng. Nhấn mũi tên cạnh kết quả để điền tên, nhấn tên để chọn điểm.
 
 Chọn **Chỉ đường** rồi chọn phương tiện và điểm xuất phát. Ô tô, xe máy, xe đạp và đi bộ có tuyến trong ứng dụng. Xe buýt mở Google Maps để tra cứu phương tiện công cộng theo khu vực. Chạm vào số tuyến trên bản đồ để so sánh và đổi tuyến.
 
-- **Cân bằng** ưu tiên quãng đường ngắn và thời gian đi. Với xe cơ giới, ứng dụng còn xét số bước chuyển hướng và độ trễ giao thông nếu có dữ liệu.
+- **Cân bằng** ưu tiên quãng đường ngắn và thời gian đi. Với xe cơ giới, ứng dụng còn xét số bước chuyển hướng.
 - **Ngắn nhất** chọn tuyến ít mét nhất trong các tuyến dịch vụ trả về.
-- **Ít tắc** cân nhắc thời gian đi và độ trễ do giao thông. Nếu thiếu thông tin ùn tắc, ứng dụng chọn thời gian dự kiến ngắn nhất.
-- **Tiết kiệm** ước tính tương đối từ độ dài, thời gian, số bước chuyển hướng và độ trễ nếu có. Mức tiêu thụ thực tế còn phụ thuộc vào xe và cách lái.
+- **Nhanh nhất** chọn thời gian dự kiến ngắn nhất trong các tuyến dịch vụ trả về.
+- **Tiết kiệm** ước tính tương đối từ độ dài, thời gian, số bước chuyển hướng. Mức tiêu thụ thực tế còn phụ thuộc vào xe và cách lái.
 
-Hai lựa chọn cuối dành cho ô tô và xe máy. Để xét giao thông từng lần tính đường, nhập khóa [TomTom Routing API](https://docs.tomtom.com/routing-api/documentation/tomtom-maps/v1/calculate-route) tại **Thiết lập → Giao thông trực tiếp**. Khóa lưu trong vùng riêng của ứng dụng và có thể xóa tại đây. Chi phí tùy gói TomTom. Chất lượng và số tuyến tùy khu vực. Khi không có khóa hoặc truy vấn thất bại, ứng dụng ghi rõ chưa xét ùn tắc và dùng dữ liệu OpenStreetMap.
+Hai lựa chọn cuối dành cho ô tô và xe máy. Sau khi chọn tuyến, mở **Các bước → Xem thử dẫn đường** để chạy thử ngay trên bản đồ. Tốc độ khi xem thử là mô phỏng và ứng dụng không phát vị trí này ra hệ thống.
+
+Khi dẫn đường thật, nút loa cho phép bật tắt âm báo. Ứng dụng lọc các điểm dọc theo 100–420 m phía trước tùy tốc độ và tìm thay đổi giới hạn trên đoạn đường đủ dài. Khi tín hiệu yếu hoặc thiếu giới hạn rõ ràng, ứng dụng không suy đoán tốc độ được phép. Dữ liệu có thể thiếu, cũ hoặc không áp dụng cho chiều đi và loại xe của bạn. Luôn tuân theo biển báo thực tế. Kéo bản đồ để tạm dừng tự căn giữa, nhấn nút định vị để tiếp tục.
 
 ## Bản đồ và cảnh báo
 
 1. Gõ tên hoặc địa chỉ vào thanh tìm kiếm, chọn một danh mục quanh ghim hoặc chạm lên bản đồ. Dùng biểu tượng đánh dấu để lưu một địa điểm.
 2. Chọn **Chỉ đường**, sau đó chọn phương tiện và điểm xuất phát. **Các bước** hiển thị hướng dẫn từng chặng. **Dẫn đường** cập nhật theo vị trí thật khi ứng dụng đang mở.
-3. Chọn **Cảnh báo** để kiểm tra khu vực gần ghim. **Khi di chuyển** dùng vị trí thật, có tùy chọn báo âm. Cảnh báo dựa trên khoảng cách đến các điểm quanh bạn, có thể gồm đường song song hoặc chiều ngược lại. Dữ liệu không thay thế biển báo thực tế.
+3. Chọn **Cảnh báo** để kiểm tra khu vực gần ghim. **Khi di chuyển** dùng vị trí thật, có tùy chọn báo âm. Khi chưa chọn tuyến, cảnh báo dựa trên khoảng cách, có thể gồm đường song song hoặc chiều ngược lại. Dữ liệu không thay thế biển báo thực tế.
 4. **Phạt nguội** mở trang của Cục CSGT trong trình duyệt để tự tra cứu. Ứng dụng không lưu biển số hay tự nhận kết quả vi phạm.
 
 Mục **Giả lập GPS** giữ hai chế độ trước đây. Hãy dừng giả lập trước khi định vị thật. Khi giả lập đang chạy, chọn địa điểm mới sẽ đổi cả vị trí giả lập. Chỉ cần bật tùy chọn nhà phát triển nếu dùng tính năng giả lập.
@@ -70,8 +81,14 @@ Khóa ký nằm trên máy tác giả. APK tự biên dịch với khóa khác s
 
 ## Dữ liệu và thư viện
 
-Khi gõ, ứng dụng gửi từ khóa và mốc tìm kiếm làm tròn tới 0,001 độ đến Photon. [OSRM](https://routing.openstreetmap.de/) hoặc [Valhalla](https://valhalla.openstreetmap.de/) nhận hai đầu tuyến khi tính đường. Nếu có khóa, truy vấn ô tô và xe máy ưu tiên TomTom. Xe buýt gửi hai đầu tuyến tới Google Maps. [Overpass](https://overpass-api.de/) nhận tọa độ vùng cần tra cứu khi tìm quanh ghim hoặc bật cảnh báo. Khi theo dõi, vùng cảnh báo được tải lại sau khi di chuyển khoảng 650 m hoặc sau 3 phút. Các dịch vụ công cộng có thể giới hạn số lần truy vấn. Danh sách địa điểm đã lưu và lịch sử tìm kiếm nằm trên thiết bị.
+Khi cần gợi ý trực tuyến, ứng dụng gửi từ khóa và mốc tìm kiếm làm tròn tới 0,001 độ đến Photon. [OSRM](https://routing.openstreetmap.de/) hoặc [Valhalla](https://valhalla.openstreetmap.de/) nhận hai đầu tuyến khi tính đường. Google Maps nhận hai đầu tuyến cho xe buýt, tọa độ đích khi mở lớp giao thông hoặc từ khóa khi bấm đối chiếu. [Overpass](https://overpass-api.de/) nhận tọa độ vùng cần tra cứu khi tìm quanh ghim hoặc bật cảnh báo. Khi theo dõi, vùng cảnh báo được tải lại sau khi di chuyển khoảng 650 m hoặc sau 3 phút. Các dịch vụ công cộng có thể giới hạn số lần truy vấn. Danh sách địa điểm đã lưu và lịch sử tìm kiếm nằm trên thiết bị.
 
-Ứng dụng cần mạng để tải bản đồ và tìm địa điểm. Tìm kiếm dùng [Photon](https://photon.komoot.io/). Bản đồ dùng [OpenFreeMap](https://openfreemap.org/), [OpenStreetMap](https://www.openstreetmap.org/copyright), [OpenTopoMap](https://opentopomap.org/about), [Sentinel-2 cloudless của EOX](https://cloudless.eox.at/) và [dữ liệu độ cao Mapzen](https://github.com/tilezen/joerd/blob/master/docs/attribution.md).
+Ứng dụng cần mạng để tải nền bản đồ, tính tuyến và tìm địa điểm ngoài dữ liệu đã lưu. Tìm kiếm dùng [Photon](https://photon.komoot.io/). Bản đồ dùng [OpenFreeMap](https://openfreemap.org/), [OpenStreetMap](https://www.openstreetmap.org/copyright), [OpenTopoMap](https://opentopomap.org/about), [Sentinel-2 cloudless của EOX](https://cloudless.eox.at/) và [dữ liệu độ cao Mapzen](https://github.com/tilezen/joerd/blob/master/docs/attribution.md).
 
 Các tệp giấy phép của MapLibre GL JS, OpenLayers và ol-mapbox-style nằm trong [thư mục thư viện bản đồ](app/src/main/assets/map/vendor).
+
+### Dữ liệu địa phương và giấy phép
+
+Ba tệp `houses.json`, `places.json`, `signs.json` trong [assets/map](app/src/main/assets/map) là cơ sở dữ liệu phái sinh từ [Geofabrik Việt Nam](https://download.geofabrik.de/asia/vietnam.html), bản ngày 25/12/2026. © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), phát hành theo [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Vùng trích xuất từ 106,51 đến 106,86 độ Đông và 10,64 đến 10,89 độ Bắc, bao gồm nội thành TP.HCM và một phần vùng lân cận. Số liệu là số bản ghi, có thể trùng hoặc thiếu địa điểm. Tọa độ lưu theo thứ tự kinh độ, vĩ độ nhân một triệu. Dấu `~` trước số biểu thị đầu hẻm.
+
+Để tạo lại dữ liệu với Python và gói `osmium==4.4.0`, tải tệp Vietnam OSM PBF từ Geofabrik rồi chạy `python tools/build_city.py vietnam-latest.osm.pbf`. Kiểm tra bằng `node tests/city.test.js`, `node tests/roads.test.js` và `node tests/trips.test.js`. Khi dùng bản dữ liệu mới, cần kiểm tra lại các địa chỉ mẫu và cập nhật ngày trích xuất trong phần giới thiệu.

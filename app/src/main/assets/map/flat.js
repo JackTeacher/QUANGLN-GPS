@@ -81,7 +81,13 @@ function startFlatMap(lat, lon, centerLat, centerLon, zoom, style) {
         map.addOverlay(dot);
         return dot;
     }
+    map.on('pointerdrag',()=>window.pauseFollow && window.pauseFollow());
     window.atlas = {
+        follow(p,first) {
+            view.cancelAnimations();
+            view.animate({center:xy(p),zoom:17.5,duration:first?0:800,easing:t=>t});
+        },
+        bearing:()=>0,
         pin:p => marker.setPosition(xy(p)),
         focus(p, level) { view.setCenter(xy(p)); if (level) view.setZoom(level + 1); },
         user(p) {

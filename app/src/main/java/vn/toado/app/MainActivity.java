@@ -135,7 +135,6 @@ public class MainActivity extends Activity {
         switch (action) {
             case "settings": showSettings(); break;
             case "update": updates.check(true); break;
-            case "traffic": TrafficRouting.settings(this, positionMap); break;
             case "layers": chooseMap(); break;
             case "coordinates": editPoint(); break;
             case "mock": showState(); simulator.show(); break;
@@ -254,15 +253,14 @@ public class MainActivity extends Activity {
 
     private void showSettings() {
         String[] options = {getString(R.string.gps_guide), getString(R.string.check_updates),
-                "Thông báo cập nhật", "Giao thông trực tiếp", getString(R.string.about)};
+                "Thông báo cập nhật", getString(R.string.about)};
         new AlertDialog.Builder(this).setTitle(R.string.settings)
                 .setItems(options, (dialog, which) -> {
                     switch (which) {
                         case 0: guide(); break;
                         case 1: updates.check(true); break;
                         case 2: updates.settings(); break;
-                        case 3: TrafficRouting.settings(this, positionMap); break;
-                        case 4: showAbout(); break;
+                        case 3: showAbout(); break;
                     }
                 })
                 .setNegativeButton(R.string.close, null).show();
@@ -288,6 +286,7 @@ public class MainActivity extends Activity {
         add(content, label(getString(R.string.author_label), 14, MUTED, false), 18);
         add(content, label(getString(R.string.author_name), 19, GREEN, true), 2);
 
+        add(content, label("Dữ liệu TP.HCM © OpenStreetMap contributors · ODbL 1.0\nGeofabrik Việt Nam, 25/12/2026\nwww.openstreetmap.org/copyright", 13, MUTED, false), 16);
         new AlertDialog.Builder(this).setTitle(R.string.about)
                 .setView(scroll).setPositiveButton(R.string.close, null).show();
     }
