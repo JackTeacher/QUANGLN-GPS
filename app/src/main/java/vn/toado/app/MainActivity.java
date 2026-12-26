@@ -8,6 +8,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
+import android.content.res.Configuration;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
@@ -30,8 +31,9 @@ import android.widget.TextView;
 import java.util.Locale;
 
 public class MainActivity extends Activity {
-    private static final int INK = 0xff162e27, GREEN = 0xff145446, MUTED = 0xff52685f;
-    private static final int PAPER = 0xfff6f6ef, BORDER = 0xffd2dbd1, WHITE = 0xffffffff;
+    private int ink, green, muted, paper, border, surface;
+    private boolean night, resetVoice, warnedVoice;
+    private SpeedVoice voice;
     private static final int MATCH = ViewGroup.LayoutParams.MATCH_PARENT;
     private SharedPreferences prefs;
     private double latitude, longitude;
@@ -46,15 +48,16 @@ public class MainActivity extends Activity {
     private AppUpdates updates;
     private AlertDialog simulator;
     private DeviceLocation device;
-    private android.media.ToneGenerator tone;
     private boolean tracking;
     private static final int LOCATION_PERMISSION = 3;
-    private static final String[] MAP_STYLES = {"liberty", "osm", "satellite", "topo", "bright", "positron", "dark"};
+    private static final String[] MAP_STYLES = {"system", "liberty", "osm", "satellite", "topo", "bright", "positron", "dark"};
     private int mapIndex;
     private final Runnable onSessionChange = this::showState;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        applyPalette(getResources().getConfiguration());
+        voice = new SpeedVoice(this, this::voiceUnavailable);
         prefs = getSharedPreferences("point", MODE_PRIVATE);
         String savedMap = prefs.getString("mapStyle", MAP_STYLES[0]);
         for (int i = 0; i < MAP_STYLES.length; i++) {
@@ -82,7 +85,7 @@ public class MainActivity extends Activity {
             });
         }
         setContentView(root);
-        positionMap = new PositionMap(this, latitude, longitude, MAP_STYLES[mapIndex], state, this::setPoint, this::mapAction);
+        positionMap = new PositionMap(this, latitude, longitude, actualMap(), state, this::setPoint, this::mapAction);
         root.addView(positionMap, MATCH, MATCH);
         updates = new AppUpdates(this, positionMap);
         device = new DeviceLocation(this, positionMap);
@@ -97,6 +100,48 @@ public class MainActivity extends Activity {
         setIntent(intent);
     }
 
+    private String actualMap() {
+        return mapIndex == 0 ? (night ? "dark" : "liberty") : MAP_STYLES[mapIndex];
+    }
+
+    private void applyPalette(Configuration config) {
+        night = (config.uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+        getTheme().applyStyle(night ? R.style.NightTheme : R.style.AppTheme, true);
+        ink = night ? 0xffedf8f7 : 0xff162e27;
+        green = night ? 0xff72dfc0 : 0xff145446;
+        muted = night ? 0xffb1c5c7 : 0xff52685f;
+        paper = night ? 0xff0d1b20 : 0xfff6f6ef;
+        border = night ? 0xff34474c : 0xffd2dbd1;
+        surface = night ? 0xff18292e : 0xffffffff;
+        getWindow().getDecorView().setBackgroundColor(night ? paper : 0xfffafcfb);
+        getWindow().setStatusBarColor(night ? paper : 0xfffafcfb);
+        getWindow().setNavigationBarColor(night ? paper : 0xff162e27);
+        View decor = getWindow().getDecorView();
+        int light = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+        decor.setSystemUiVisibility(night ? decor.getSystemUiVisibility() & ~light : decor.getSystemUiVisibility() | light);
+    }
+
+    @Override public void onConfigurationChanged(Configuration config) {
+        super.onConfigurationChanged(config);
+        if (night == ((config.uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES)) return;
+        applyPalette(config);
+        positionMap.applyTheme(night);
+        positionMap.useStyle(actualMap());
+        boolean visible = simulator.isShowing();
+        simulator.dismiss();
+        createSimulator();
+        refreshPoint();
+        showState();
+        if (visible) simulator.show();
+    }
+
+    private void voiceUnavailable() {
+        if (warnedVoice || isFinishing() || isDestroyed()) return;
+        warnedVoice = true;
+        android.widget.Toast.makeText(this, "Chưa có giọng Việt ngoại tuyến. Đã chuyển sang tiếng bíp.",
+                android.widget.Toast.LENGTH_LONG).show();
+    }
+
     private void createSimulator() {
         LinearLayout page = column();
         page.setPadding(dp(18), dp(12), dp(18), dp(12));
@@ -106,22 +151,22 @@ public class MainActivity extends Activity {
         page.addView(readout);
         RadioGroup modes = new RadioGroup(this);
         modes.setOrientation(LinearLayout.HORIZONTAL);
-        modes.setBackground(shape(WHITE, BORDER, 12));
+        modes.setBackground(shape(surface, border, 12));
         fixedMode = mode("Cố định", false);
         walkingMode = mode("Theo bước chân", true);
         modes.addView(fixedMode, new RadioGroup.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.85f));
         modes.addView(walkingMode, new RadioGroup.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.15f));
         add(page, modes, 10);
         stepSettings = row();
-        stepSettings.addView(label("Cầm máy gần nằm ngang, đầu máy hướng theo chiều đi.", 14, MUTED, false), flex());
+        stepSettings.addView(label("Cầm máy gần nằm ngang, đầu máy hướng theo chiều đi.", 14, muted, false), flex());
         stepLength = button("", false, v -> editStepLength());
         stepSettings.addView(stepLength);
         add(page, stepSettings, 8);
-        status = label("", 14, GREEN, true);
+        status = label("", 14, green, true);
         add(page, status, 4);
         toggle = button("", true, v -> toggleSession());
         add(page, toggle, 6);
-        error = label("", 15, 0xff9c3829, false);
+        error = label("", 15, night ? 0xffffa590 : 0xff9c3829, false);
         error.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         add(page, error, 6);
         ScrollView scroll = new ScrollView(this);
@@ -132,6 +177,12 @@ public class MainActivity extends Activity {
     }
 
     private void mapAction(String action) {
+        if (isFinishing() || isDestroyed()) return;
+        if (action.matches("overspeed:[0-9]{1,3}:[0-9]{1,3}")) {
+            String[] values = action.split(":");
+            if (device.isTracking()) voice.warn(Integer.parseInt(values[1]), Integer.parseInt(values[2]));
+            return;
+        }
         switch (action) {
             case "settings": showSettings(); break;
             case "update": updates.check(true); break;
@@ -148,15 +199,16 @@ public class MainActivity extends Activity {
                             Manifest.permission.ACCESS_COARSE_LOCATION}, LOCATION_PERMISSION);
                 } else device.start(tracking);
                 break;
-            case "stop": device.stop(); break;
-            case "chime":
-                if (device.isTracking()) {
-                    try {
-                        if (tone == null) tone = new android.media.ToneGenerator(android.media.AudioManager.STREAM_MUSIC, 55);
-                        tone.startTone(android.media.ToneGenerator.TONE_PROP_BEEP2, 300);
-                    } catch (RuntimeException ignored) { /* Audio may be unavailable. */ }
-                }
+            case "stop": device.stop(); voice.stop(); break;
+            case "silence": voice.stop(); break;
+            case "prepareVoice": voice.prepare(); break;
+            case "testVoice": warnedVoice = false; voice.warn(58, 50); break;
+            case "installVoice":
+                resetVoice = true;
+                try { startActivity(new Intent(android.speech.tts.TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA)); }
+                catch (ActivityNotFoundException e) { openSettings(Settings.ACTION_ACCESSIBILITY_SETTINGS); }
                 break;
+            case "chime": if (device.isTracking()) voice.beep(); break;
             case "fines":
                 try {
                     startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(
@@ -178,7 +230,7 @@ public class MainActivity extends Activity {
         RadioButton option = new RadioButton(this);
         option.setId(View.generateViewId());
         option.setText(text);
-        option.setTextColor(GREEN);
+        option.setTextColor(green);
         option.setTextSize(15);
         option.setMinHeight(dp(48));
         option.setOnClickListener(v -> {
@@ -253,14 +305,15 @@ public class MainActivity extends Activity {
 
     private void showSettings() {
         String[] options = {getString(R.string.gps_guide), getString(R.string.check_updates),
-                "Thông báo cập nhật", getString(R.string.about)};
+                "Thông báo cập nhật", "Cảnh báo tốc độ", getString(R.string.about)};
         new AlertDialog.Builder(this).setTitle(R.string.settings)
                 .setItems(options, (dialog, which) -> {
                     switch (which) {
                         case 0: guide(); break;
                         case 1: updates.check(true); break;
                         case 2: updates.settings(); break;
-                        case 3: showAbout(); break;
+                        case 3: positionMap.evaluateJavascript("window.speedSettings()", null); break;
+                        case 4: showAbout(); break;
                     }
                 })
                 .setNegativeButton(R.string.close, null).show();
@@ -278,15 +331,15 @@ public class MainActivity extends Activity {
         identity.addView(icon, dp(48), dp(48));
         LinearLayout details = column();
         details.setPadding(dp(12), 0, 0, 0);
-        details.addView(label(getString(R.string.app_name), 19, GREEN, true));
-        details.addView(label(getString(R.string.about_version, BuildConfig.VERSION_NAME), 14, MUTED, false));
+        details.addView(label(getString(R.string.app_name), 19, green, true));
+        details.addView(label(getString(R.string.about_version, BuildConfig.VERSION_NAME), 14, muted, false));
         identity.addView(details, flex());
         content.addView(identity);
-        add(content, label(getString(R.string.about_description), 15, INK, false), 18);
-        add(content, label(getString(R.string.author_label), 14, MUTED, false), 18);
-        add(content, label(getString(R.string.author_name), 19, GREEN, true), 2);
+        add(content, label(getString(R.string.about_description), 15, ink, false), 18);
+        add(content, label(getString(R.string.author_label), 14, muted, false), 18);
+        add(content, label(getString(R.string.author_name), 19, green, true), 2);
 
-        add(content, label("Dữ liệu TP.HCM © OpenStreetMap contributors · ODbL 1.0\nGeofabrik Việt Nam, 25/12/2026\nwww.openstreetmap.org/copyright", 13, MUTED, false), 16);
+        add(content, label("Dữ liệu TP.HCM © OpenStreetMap contributors · ODbL 1.0\nGeofabrik Việt Nam, 25/12/2026\nwww.openstreetmap.org/copyright", 13, muted, false), 16);
         new AlertDialog.Builder(this).setTitle(R.string.about)
                 .setView(scroll).setPositiveButton(R.string.close, null).show();
     }
@@ -308,7 +361,7 @@ public class MainActivity extends Activity {
                         mapIndex = index;
                         String style = MAP_STYLES[index];
                         prefs.edit().putString("mapStyle", style).apply();
-                        positionMap.useStyle(style);
+                        positionMap.useStyle(actualMap());
                     }
                     dialog.dismiss();
                 })
@@ -373,7 +426,7 @@ public class MainActivity extends Activity {
     private void showState() {
         GpsService service = GpsService.active;
         boolean active = service != null;
-        if (active) device.stop();
+        if (active) { device.stop(); voice.stop(); }
         positionMap.mockState(active);
         if (active) {
             walking = service.walking();
@@ -432,7 +485,7 @@ public class MainActivity extends Activity {
     }
 
     private EditText input(LinearLayout parent, String caption, double value) {
-        TextView name = label(caption, 14, MUTED, true);
+        TextView name = label(caption, 14, muted, true);
         parent.addView(name);
         EditText field = new EditText(this);
         field.setId(View.generateViewId());
@@ -483,12 +536,18 @@ public class MainActivity extends Activity {
 
     @Override protected void onStop() {
         if (GpsService.stateChanged == onSessionChange) GpsService.stateChanged = null;
+        voice.stop();
         if (device.stop()) positionMap.locationError("Đã dừng định vị khi rời ứng dụng.");
         super.onStop();
     }
 
     @Override protected void onResume() {
         super.onResume();
+        if (resetVoice) {
+            voice.close();
+            voice = new SpeedVoice(this, this::voiceUnavailable);
+            resetVoice = warnedVoice = false;
+        }
         positionMap.onResume();
         updates.resume();
     }
@@ -507,7 +566,7 @@ public class MainActivity extends Activity {
     @Override protected void onDestroy() {
         updates.close();
         device.stop();
-        if (tone != null) tone.release();
+        voice.close();
         simulator.dismiss();
         ((ViewGroup) positionMap.getParent()).removeView(positionMap);
         positionMap.removeJavascriptInterface("PointPicker");
@@ -517,10 +576,10 @@ public class MainActivity extends Activity {
 
     private TextView coordinate(LinearLayout parent, String caption) {
         LinearLayout block = column();
-        TextView name = label(caption, 11, MUTED, true);
+        TextView name = label(caption, 11, muted, true);
         name.setLetterSpacing(0.12f);
         block.addView(name);
-        TextView value = label("", 15, INK, false);
+        TextView value = label("", 15, ink, false);
         value.setTypeface(Typeface.MONOSPACE);
         block.addView(value);
         parent.addView(block, flex());
@@ -571,9 +630,9 @@ public class MainActivity extends Activity {
         b.setText(text);
         b.setTextSize(15);
         b.setAllCaps(false);
-        b.setTextColor(primary ? WHITE : GREEN);
+        b.setTextColor(primary ? surface : green);
         b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x22648270),
-                shape(primary ? GREEN : PAPER, primary ? GREEN : BORDER, 12), null));
+                shape(primary ? green : paper, primary ? green : border, 12), null));
         b.setStateListAnimator(null);
         b.setMinHeight(dp(48));
         b.setPadding(dp(16), dp(8), dp(16), dp(8));

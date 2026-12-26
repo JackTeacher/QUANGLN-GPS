@@ -15,6 +15,7 @@
     <string name="close">Đóng</string>
     <string name="map_title">Chọn bản đồ nền</string>
     <string-array name="map_options">
+        <item>Tự động · Theo hệ thống</item>
         <item>Đường phố · Liberty</item>
         <item>OpenStreetMap</item>
         <item>Vệ tinh · Sentinel-2 (2016)</item>

@@ -2,11 +2,14 @@
 
 (() => {
 const $ = id => document.getElementById(id);
+window.systemTheme=dark=>document.documentElement.classList.toggle('night',dark);
+window.systemTheme(window.matchMedia('(prefers-color-scheme: dark)').matches);
 const paths = {
     straight:'M12 21V3m-7 7 7-7 7 7',
     left:'M18 21v-8q0-5-5-5H4m6-6L4 8l6 6',
     right:'M6 21v-8q0-5 5-5h9m-6-6 6 6-6 6',
     uturn:'M18 21V9a6 6 0 0 0-12 0v8m-4-4 4 4 4-4',
+    voice:'M3 10v4m4-8v12M12 3v18m5-14v10m4-7v4',
     volume:'M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8m3-11q7 7 0 14',
     mute:'M3 9h4l5-5v16l-5-5H3zM16 9l6 6m0-6-6 6',
     fill:'M19 19 5 5M5 16V5h11',
@@ -86,7 +89,10 @@ function save(key,items) {
     catch (_) { toast('Không thể lưu trên thiết bị.'); return false; }
 }
 const km = n => n < 1000 ? Math.round(n)+' m' : (n/1000).toFixed(1).replace('.',',')+' km';
-const time = n => { const min = Math.max(1,Math.round(n/60)); return (min>=60 ? Math.floor(min/60)+' giờ ' : '') + min%60+' phút'; };
+const time = n => {
+    const min=Math.max(1,Math.round(n/60));
+    return [min>=60?Math.floor(min/60)+' giờ':'',min%60?min%60+' phút':''].filter(Boolean).join(' ');
+};
 const coord = p => p[1].toFixed(6)+', '+p[0].toFixed(6);
 const place = p => ({point:p, name:'Ghim trên bản đồ', address:''});
 const same = (a,b) => a && b && Roads.distance(a.point,b.point) < 1;
@@ -104,6 +110,7 @@ function toast(text, duration=3500) {
 function close() {
     if (searchSession) { searchSession.dispose(); searchSession=null; }
     $('shade').classList.remove('searching');
+    if (panel.querySelector('.testVoice')) PointPicker.action('silence');
     panelID++;
     if (abort) abort.abort();
     $('shade').hidden = true;
@@ -176,7 +183,10 @@ function render() {
     if (tracking && route) {
         const summaryLine=element('div','eta');
         summaryLine.id='eta';
-        summary.append(pair('tripBar',actionIcon('close','Dừng dẫn đường',stopAndRender),summaryLine,
+        const progress=pair('progressTrack',element('i'));
+        progress.id='tripProgress';
+        progress.hidden=true;
+        summary.append(progress,pair('tripBar',actionIcon('close','Dừng dẫn đường',stopAndRender),summaryLine,
             actionIcon('map','Xem các bước',steps)));
         return;
     }
@@ -638,20 +648,14 @@ function locate(mode) {
         dialog(route ? 'Bắt đầu dẫn đường' : 'Cảnh báo khi di chuyển');
         note('Khi mở màn hình này, app dùng GPS thật để đo tốc độ và gửi tọa độ vùng lân cận đến Overpass để tìm cảnh báo. Ra khỏi app sẽ dừng theo dõi.');
         note('Dữ liệu OpenStreetMap có thể thiếu hoặc cũ, kể cả camera và tốc độ. Luôn theo biển báo thực tế. Hãy thiết lập trước khi đi.');
-        const label=element('label'), sound=element('input');
-        sound.type='checkbox';
-        sound.checked=read('chime')===true;
-        label.append(sound,'Báo âm khi gần biển, camera hoặc vượt tốc độ');
-        panel.append(label,button('Bắt đầu','play',()=>{
-            chime=sound.checked;
-            save('chime',chime);
-            startFix(mode);
-        },'wide primary'));
+        soundPanel();
+        panel.append(button('Bắt đầu','play',()=>startFix(mode),'wide primary'));
     } else startFix(mode);
 }
 function startFix(mode) {
     close(); stopGPS(); pendingFix=mode;
     toast('Đang tìm vị trí chính xác…',25000);
+    if (mode==='follow' && audioMode==='voice') PointPicker.action('prepareVoice');
     PointPicker.action(mode==='follow'?'track':'locate');
 }
 function stopGPS() {
@@ -661,6 +665,8 @@ function stopGPS() {
     cancelAnimationFrame(motion); markerPoint=null; following=true;
     document.body.classList.remove('navigating');
     $('sound').hidden=true;
+    $('previewBadge').hidden=true;
+    monitor.reset();
     $('locate').classList.remove('recenter');
     warned.clear(); lastSound=0;
     clearTimeout(staleTimer);
@@ -688,7 +694,7 @@ window.deviceFix = (lat,lon,speed,accuracy) => {
     if (!pendingFix && !tracking) return;
     const point=[lon,lat];
     if (!Roads.valid(point)) return;
-    $('toast').hidden=true;
+    if (pendingFix) $('toast').hidden=true;
     const mode=pendingFix;
     pendingFix=null;
     if (mode==='search') { if (searchSession) searchSession.done(point); return; }
@@ -701,9 +707,10 @@ window.deviceFix = (lat,lon,speed,accuracy) => {
     tracking=true;
     fix={point,speed,accuracy};
     document.body.classList.toggle('navigating',!!route);
-    $('sound').hidden=previewing;
-    soundIcon();
     if (mode==='follow') {
+        $('sound').hidden=previewing;
+        $('previewBadge').hidden=!previewing;
+        soundIcon();
         if (route) drawBadges([]);
         render();
     }
@@ -717,13 +724,62 @@ window.deviceFix = (lat,lon,speed,accuracy) => {
         && (mode==='follow' || Date.now()-lastFetch>25000)) loadAlerts(point);
     guide(fix);
 };
-let chime=false, lastSound=0, motion, markerPoint, following=true, previewing=false, previewTimer;
+let lastSound=0, motion, markerPoint, following=true, previewing=false, previewTimer;
 const warned=new Map();
-function soundIcon() {
-    $('sound').replaceChildren(icon(chime?'volume':'mute'));
-    $('sound').setAttribute('aria-label',chime?'Tắt báo âm':'Bật báo âm');
+const monitor=new SpeedMonitor();
+const sounds={voice:['voice','Giọng Việt'],tone:['volume','Tiếng bíp'],mute:['mute','Im lặng']};
+function preferredSound() {
+    const mode=read('speedSound');
+    if (Object.keys(sounds).includes(mode)) return mode;
+    return 'voice';
 }
-$('sound').onclick=()=>{ chime=!chime; save('chime',chime); soundIcon(); };
+let audioMode=preferredSound(), audible=audioMode==='mute'?'voice':audioMode;
+function setSound(mode) {
+    audioMode=mode;
+    if (mode!=='mute') audible=mode;
+    save('speedSound',mode);
+    PointPicker.action('silence');
+    monitor.reset();
+    if (mode==='voice') PointPicker.action('prepareVoice');
+    soundIcon();
+}
+function soundPanel() {
+    const options=element('div','audioOptions');
+    const hint=element('p','audioHint');
+    const test=button('Nghe thử cảnh báo','voice',()=>PointPicker.action('testVoice'),'testVoice');
+    const install=button('Cài giọng Việt',null,()=>PointPicker.action('installVoice'),'installVoice');
+    const utilities=pair('audioTools',test,install);
+    function refresh() {
+        for (const b of options.children) b.setAttribute('aria-pressed',String(b.dataset.mode===audioMode));
+        utilities.hidden=audioMode!=='voice';
+        hint.textContent=audioMode==='voice'?'Đọc tốc độ và giới hạn khi vượt tốc độ. Dùng tiếng bíp nếu máy thiếu giọng Việt ngoại tuyến.':
+            audioMode==='tone'?'Phát tiếng bíp khi vượt tốc độ, gần biển hoặc camera.':'Chỉ hiện cảnh báo trên màn hình.';
+    }
+    for (const [mode,[glyph,text]] of Object.entries(sounds)) {
+        const b=button(text,glyph,()=>{ setSound(mode); refresh(); });
+        b.dataset.mode=mode;
+        options.append(b);
+    }
+    refresh();
+    panel.append(options,hint,utilities);
+}
+window.speedSettings=()=>{
+    dialog('Cảnh báo tốc độ');
+    const demo=pair('sampleSpeed',element('b','sampleNumber','58'),element('b','roundLimit','50'),
+        pair('sampleText',element('b','','Vượt 8 km/h'),element('small','','Ví dụ cảnh báo')));
+    panel.append(demo);
+    soundPanel();
+    note('Áp dụng khi dẫn đường bằng ô tô, xe máy hoặc theo dõi cảnh báo bằng GPS thật. App nhắc lại sau 20 giây nếu vẫn vượt tốc độ.');
+    note('Giới hạn theo OpenStreetMap có thể thiếu hoặc cũ. Hãy tuân theo biển báo thực tế.');
+};
+function soundIcon() {
+    $('sound').replaceChildren(icon(sounds[audioMode][0]));
+    $('sound').setAttribute('aria-label',audioMode==='mute'?'Bật báo âm':'Tắt báo âm');
+}
+$('sound').onclick=()=>{
+    setSound(audioMode==='mute'?audible:'mute');
+    toast(sounds[audioMode][1],1500);
+};
 window.pauseFollow=()=>{
     if (tracking) { following=false; $('locate').classList.add('recenter'); }
 };
@@ -773,9 +829,12 @@ function updateEta(turn,weak) {
     const end=new Date(Date.now()+duration*1000);
     const arrival=[end.getHours(),end.getMinutes()].map(i=>String(i).padStart(2,'0')).join(':');
     const known=!weak && !turn.off;
-    const caption=known ? (turn.arrived?'Đến gần đích':time(duration)) : 'Chưa rõ giờ đến';
-    eta.replaceChildren(element('b','',(previewing?'Xem thử · ':'')+caption),
+    const caption=known ? (turn.arrived?'Đến gần đích':'Tới sau '+time(duration)) : 'Chưa rõ giờ đến';
+    eta.replaceChildren(element('b','',caption),
         element('small','',known ? km(left)+' · '+arrival+(selected.approximate?' · Đích ước tính':'') : selected.name));
+    const meter=$('tripProgress');
+    meter.hidden=!known;
+    if (known) meter.firstChild.style.width=Math.max(0,Math.min(100,100*(1-left/route.distance)))+'%';
 }
 function guide({point,speed,accuracy}) {
     const card=$('guide'), weak=accuracy>35;
@@ -785,8 +844,9 @@ function guide({point,speed,accuracy}) {
     const motor=!route || Trips.motor(route.mode);
     const turn=route && Roads.guidance(point,route);
     const limit=motor && fresh ? (route ? Roads.limitOnRoute(route,turn,alerts,accuracy) : Roads.speedLimit(data,accuracy)) : null;
-    const fast=limit && speed>=0 && Math.round(speed)>limit;
-    const speedBox=element('div','speed'+(fast?' fast':''),speed<0?'—':Math.round(speed));
+    const reading=monitor.update({speed,limit,accuracy,preview:previewing,sound:audioMode,now:performance.now()});
+    const fast=reading.over>0;
+    const speedBox=element('div','speed'+(fast?' fast':''),reading.value==null?'—':reading.value);
     speedBox.append(element('small','','km/h'));
     const main=element('div','instruction');
     if (turn) updateEta(turn,weak);
@@ -808,19 +868,22 @@ function guide({point,speed,accuracy}) {
     }
     const first=near.find(i=>i.type!=='signal') || near[0];
     const stop=element('div','hazard'+(fast?' over':first?' warning':''));
-    const label=weak?'GPS yếu':fast?'Vượt mức tham khảo '+limit+' km/h':first ?
+    const label=weak?'GPS yếu':fast?'Vượt '+reading.over+' km/h · Giảm tốc độ':first ?
         first.name+' · '+km(first.gap):fresh ? (motor && !limit?'Chưa rõ giới hạn tốc độ':'Biển báo · © OpenStreetMap') :
         loadingAlerts?'Đang tải cảnh báo…':alertFailure?'Chưa tải được cảnh báo':'Chưa có dữ liệu biển báo';
-    stop.append(icon(first && first.type==='camera'?'camera':'sign'),element('span','',label));
+    stop.append(icon(!fast && first && first.type==='camera'?'camera':'sign'),element('span','',label));
     const gauges=pair('gauges',speedBox);
     if (limit) gauges.append(element('b','roundLimit',limit));
     parts.push(stop,gauges);
     card.replaceChildren(...parts);
-    if (chime && !previewing && !weak) {
-        const alarm=fast?'over'+limit:first && first.type!=='signal' ?
-            first.type+':'+(first.id || first.name):null;
+    if (reading.action) {
+        PointPicker.action(reading.action);
+        lastSound=Date.now();
+    }
+    if (!fast && audioMode!=='mute' && !previewing && !weak && first && first.type!=='signal') {
+        const alarm=first.type+':'+(first.id || first.name);
         const now=Date.now();
-        if (alarm && now-lastSound>3500 && now-(warned.get(alarm) || 0)>(fast?30000:90000)) {
+        if (now-lastSound>3500 && now-(warned.get(alarm) || 0)>90000) {
             lastSound=now; warned.set(alarm,now); PointPicker.action('chime');
         }
     }

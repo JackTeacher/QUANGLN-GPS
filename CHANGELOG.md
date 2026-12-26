@@ -3,6 +3,19 @@
 Các phiên bản được xếp từ mới đến cũ. Mã Android (`versionCode`) dùng để xác định thứ tự cập nhật khi cài APK.
 Bạn có thể đối chiếu các bản đã phát hành tại [GitHub Releases](https://github.com/JackTeacher/QUANGLN-GPS/releases).
 
+## 1.4.0 — Mã Android 13
+
+### Dẫn đường và giao diện
+
+- Hiển thị **Tới sau 5 phút** theo thời gian dự kiến, kèm thanh tiến độ hành trình. Nhãn **Mô phỏng** nằm riêng trên bản đồ khi xem thử.
+- Giao diện sáng tối theo hệ thống Android. Thêm lớp bản đồ **Tự động** để chuyển giữa Liberty và Dark. Có thể giữ lớp bản đồ chọn thủ công.
+
+### Cảnh báo vượt tốc độ
+
+- Khi có số đo GPS tin cậy và giới hạn tham khảo, ứng dụng tô đỏ tốc độ và cho biết đang vượt bao nhiêu km/h.
+- Chọn giọng Việt ngoại tuyến, tiếng bíp hoặc im lặng. Có nút nghe thử trong **Thiết lập → Cảnh báo tốc độ**. Nếu thiếu giọng Việt, ứng dụng dùng tiếng bíp.
+- Nhắc lại sau 20 giây nếu vẫn vượt tốc độ. Dừng đọc khi về mức cho phép, mất tín hiệu hoặc dừng theo dõi. Không phát cảnh báo vượt tốc độ khi xem thử tuyến.
+
 ## 1.3.0 — Mã Android 12
 
 ### Tra cứu miễn phí và dữ liệu TP.HCM

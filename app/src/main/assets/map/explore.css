@@ -188,3 +188,85 @@ form button { width:48px; color:white; background:var(--pine); }
 .compare { width:100%; border-radius:10px; margin-top:8px; background:#f0f7f4; padding:5px 9px; font-size:12px; }
 .compare::after { content:'›'; font-size:18px; margin-left:auto; }
 .compare + .actions { margin-top:9px; }
+
+/* Driving controls and the distance travelled along the selected route. */
+#previewBadge { position:absolute; right:14px; bottom:108px; display:flex; align-items:center; gap:4px;
+    padding:6px 10px; border-radius:20px; font-size:12px; font-weight:600; background:#204742; color:white;
+    box-shadow:var(--shadow); pointer-events:none; }
+#previewBadge svg { width:14px; height:14px; }
+.progressTrack { height:4px; background:var(--border); border-radius:8px; overflow:hidden; margin:0 8px 12px; }
+.progressTrack i { display:block; height:100%; background:#13ae86; transition:width .8s linear; }
+.eta { min-width:0; font-variant-numeric:tabular-nums; }
+.eta b { color:var(--pine); line-height:1.18; }
+.eta small { display:block; margin-top:5px; }
+.tripBar button { border-color:var(--border); }
+.gauges .fast,.hazard.over { background:#bd2e22; color:#fff; }
+.gauges .fast small { background:none; }
+.hazard.over { font-size:16px; font-weight:bold; padding:10px 14px; }
+.sampleSpeed { padding:16px 13px; border-radius:20px; background:#fff0eb; color:#ac311f;
+    display:flex; align-items:center; gap:11px; margin-bottom:14px; }
+.sampleNumber { font-size:28px; line-height:1; }
+.sampleNumber::after { display:block; text-align:center; content:'km/h'; font-size:11px; margin-top:4px; }
+.sampleText b,.sampleText small { display:block; }
+.sampleText b { font-size:17px; }
+.audioOptions { display:flex; gap:6px; margin:12px 0; }
+.audioOptions button { flex:1; min-width:0; flex-direction:column; background:var(--soft); gap:6px;
+    color:var(--pine); font-size:13px; min-height:70px; border-radius:16px; }
+.audioOptions [aria-pressed=true] { color:white; background:var(--pine); }
+.audioTools { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px; }
+.audioTools button { font-size:13px; color:var(--pine); }
+.audioTools .testVoice { background:var(--soft); padding:0 10px; }
+@media (max-height:460px) {
+    #previewBadge { bottom:40px; right:70px; }
+    .progressTrack { margin-bottom:5px; }
+}
+
+/* The Android uiMode callback also works on WebViews without color-scheme support. */
+:root.night { color-scheme:dark; --pine:#78e3c4; --ink:#ecf6f6; --soft:#203f40; --gray:#aec3c6;
+    --border:#354a51; --surface:#15262d; --raised:#21363c; --shadow:0 2px 10px #0007; }
+.night body,.night #viewport { background:#0d1b20; }
+.night button,.night input,.night .finder,.night #sheet,.night #dialog,.night #shade.searching,
+.night #modes,.night .maplibregl-ctrl-group,.night #message,.night .speed,.night .hazard {
+    background:var(--surface); color:var(--ink); }
+.night .maplibregl-ctrl-icon { filter:invert(1); }
+.night .maplibregl-ctrl-attrib,.night .ol-attribution { background:#0c1b21db; color:#c5d5df; }
+.night .maplibregl-ctrl-attrib a,.night .ol-attribution a { color:#cfdee5; }
+.night #search,.night #gear,.night .scope,.night .suggestion .fill,.night .lookup button,
+.night .placeText small,.night .transport button,.night .priorities button { color:var(--gray); }
+.night #gear.has-update::after { border-color:var(--surface); }
+.night #locate { color:#8ec6ff; }
+.night #categories button svg { color:#8bdfc5 !important; }
+.night #close,.night #summary .title button,.night .lookup,.night .placeMark svg,.night .priorities,
+.night .compare,.night .line span.symbol { background:var(--raised); color:var(--pine); }
+.night .lookup input,.night .lookup button,.night .priorities button { background:transparent; color:var(--ink); }
+.night input::placeholder { color:#a4bac0; }
+.night input { border-color:#567076; caret-color:var(--pine); }
+.night .placeText b { color:var(--ink); }
+.night .lookup .erase { border-color:#a4bac0; }
+.night nav span { background:transparent; }
+.night .actions button,.night .wide,.night .choice button,.night .tripBar button:last-child,
+.night .testVoice,.night .audioOptions button,.night nav .on span { background:var(--soft); color:var(--pine); }
+.night .actions .primary,.night .wide.primary,.night .choice .primary,.night #modes [aria-pressed=true],
+.night .transport [aria-pressed=true],.night .audioOptions [aria-pressed=true],.night form button[type=submit],
+.night #update,.night #locate.recenter { color:#072e28; background:var(--pine); }
+.night .priorities [aria-pressed=true] { color:var(--pine); background:#0c2025; }
+.night .installVoice,.night .trafficLink,.night nav .on,.night .scope span,.night #modes button { color:var(--pine); }
+.night #modes button[aria-pressed=true] { color:#072e28; }
+.night #mock.active span,.night .hazard.warning { background:#51381c; color:#ffda99; }
+.night #mock.active,.night .estimate .placeText small { color:#ffb674; }
+.night .sampleSpeed { background:#422724; color:#ffb9a3; }
+.night .hazard.over,.night .speed.fast { background:#a42c25; color:white; }
+.night .banner { background:#134d4d; }
+.night .then { background:#0b3839; }
+.night .road-dot.here { background:#102b43; border-color:#e1f2ff; }
+.night .arrowhead { background:#80c9ff; }
+.night .progressTrack i { background:var(--pine); }
+.night .tripBar button { border-color:var(--border); }
+.night #pin i { background:#39c8a4; }
+.night #pin i::after { background:#103a35; }
+.night nav button:not(.on) { color:var(--gray); }
+#summary .title p { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; white-space:normal; }
+.night .actions .primary svg { color:#072e28; }
+@media (min-height:461px) {
+    .navigating #summary { padding:12px 16px 15px; }
+}

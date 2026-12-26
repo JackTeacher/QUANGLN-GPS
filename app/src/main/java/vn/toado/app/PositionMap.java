@@ -25,13 +25,16 @@ final class PositionMap extends WebView {
     private String updateVersion = "";
     private double latitude, longitude, centerLat, centerLon, zoom;
     private String mapStyle;
-    private boolean ready;
+    private boolean ready, night;
 
     @SuppressLint("SetJavaScriptEnabled")
     PositionMap(Context context, double lat, double lon, String style, Bundle state, Listener listener,
                 java.util.function.Consumer<String> action) {
         super(context);
         this.listener = listener;
+        night = (context.getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+                == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+        setBackgroundColor(night ? 0xff0d1b20 : 0xffe7eee9);
         this.action = action;
         latitude = lat;
         longitude = lon;
@@ -80,6 +83,7 @@ final class PositionMap extends WebView {
             @Override public void onPageFinished(WebView view, String url) {
                 if (!PAGE.equals(url)) return;
                 ready = true;
+                applyTheme(night);
                 boolean threeD = context.getSharedPreferences("point", Context.MODE_PRIVATE)
                         .getBoolean("map3d", false);
                 evaluateJavascript("window.startMap(" + latitude + "," + longitude + "," + centerLat
@@ -192,7 +196,14 @@ final class PositionMap extends WebView {
         }
     }
 
+    void applyTheme(boolean dark) {
+        night = dark;
+        setBackgroundColor(dark ? 0xff0d1b20 : 0xffe7eee9);
+        if (ready) evaluateJavascript("window.systemTheme(" + dark + ")", null);
+    }
+
     void useStyle(String style) {
+        if (mapStyle.equals(style)) return;
         mapStyle = style;
         if (ready) evaluateJavascript("window.useBaseMap(" + JSONObject.quote(style) + ")", null);
     }

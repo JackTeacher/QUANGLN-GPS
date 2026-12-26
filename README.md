@@ -8,6 +8,7 @@
 
 | Phiên bản | Mã Android | Trạng thái |
 | --- | --- | --- |
+| 1.4.0 | 13 | Giọng Việt, cảnh báo vượt tốc độ và giao diện sáng tối |
 | 1.3.0 | 12 | Dữ liệu nội thành TP.HCM, dẫn đường và cảnh báo |
 | 1.2.0 | 11 | Tìm theo khoảng cách và chọn phương tiện |
 | 1.1.1 | 10 | Thông báo cập nhật tự động |
@@ -17,6 +18,14 @@
 | [1.0.0](https://github.com/JackTeacher/QUANGLN-GPS/releases/tag/v1.0.0) | 6 | Bản OTA đầu tiên trên GitHub |
 
 Nhánh `main` có thể có tính năng mới hơn APK công khai. Các bản trước 1.0.2 chưa có lịch sử mã nguồn trong kho này.
+
+## Dẫn đường từ bản 1.4.0
+
+Màn hình hiển thị **Tới sau …**, quãng đường còn lại, giờ đến và tiến độ. Nhãn **Mô phỏng** xuất hiện khi xem thử. Giao diện theo chế độ sáng tối của Android. Trong **Chọn bản đồ nền**, chọn **Tự động · Theo hệ thống** để ứng dụng đổi cả nền bản đồ. Các lớp chọn thủ công được giữ nguyên.
+
+Mở **Thiết lập → Cảnh báo tốc độ** trước khi đi. Mặc định là **Giọng Việt**, có thể nghe thử hoặc đổi sang **Tiếng bíp** hay **Im lặng**. Khi thiếu giọng Việt ngoại tuyến, ứng dụng chuyển sang tiếng bíp. Chọn **Cài giọng Việt** để mở trình cài dữ liệu giọng nói của Android nếu máy hỗ trợ. Nút âm thanh trên bản đồ tắt hoặc bật lại chế độ nghe.
+
+Ứng dụng so sánh tốc độ GPS làm tròn theo km/h với giới hạn tham khảo trên đường đang đi khi dẫn đường ô tô, xe máy hoặc theo dõi cảnh báo. Khi vượt, màn hình hiển thị phần vượt và ứng dụng nhắc lại sau 20 giây nếu tình trạng tiếp diễn. Khi GPS yếu, thiếu giới hạn hoặc đang mô phỏng, ứng dụng không phát cảnh báo vượt tốc độ. Dữ liệu có thể thiếu hoặc sai. Luôn ưu tiên biển báo thực tế.
 
 ## Thông báo cập nhật từ bản 1.1.1
 
@@ -91,4 +100,4 @@ Các tệp giấy phép của MapLibre GL JS, OpenLayers và ol-mapbox-style n�
 
 Ba tệp `houses.json`, `places.json`, `signs.json` trong [assets/map](app/src/main/assets/map) là cơ sở dữ liệu phái sinh từ [Geofabrik Việt Nam](https://download.geofabrik.de/asia/vietnam.html), bản ngày 25/12/2026. © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), phát hành theo [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Vùng trích xuất từ 106,51 đến 106,86 độ Đông và 10,64 đến 10,89 độ Bắc, bao gồm nội thành TP.HCM và một phần vùng lân cận. Số liệu là số bản ghi, có thể trùng hoặc thiếu địa điểm. Tọa độ lưu theo thứ tự kinh độ, vĩ độ nhân một triệu. Dấu `~` trước số biểu thị đầu hẻm.
 
-Để tạo lại dữ liệu với Python và gói `osmium==4.4.0`, tải tệp Vietnam OSM PBF từ Geofabrik rồi chạy `python tools/build_city.py vietnam-latest.osm.pbf`. Kiểm tra bằng `node tests/city.test.js`, `node tests/roads.test.js` và `node tests/trips.test.js`. Khi dùng bản dữ liệu mới, cần kiểm tra lại các địa chỉ mẫu và cập nhật ngày trích xuất trong phần giới thiệu.
+Để tạo lại dữ liệu với Python và gói `osmium==4.4.0`, tải tệp Vietnam OSM PBF từ Geofabrik rồi chạy `python tools/build_city.py vietnam-latest.osm.pbf`. Kiểm tra bằng `node tests/city.test.js`, `node tests/roads.test.js`, `node tests/trips.test.js` và `node tests/speed.test.js`. Khi dùng bản dữ liệu mới, cần kiểm tra lại các địa chỉ mẫu và cập nhật ngày trích xuất trong phần giới thiệu.

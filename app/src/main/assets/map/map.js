@@ -25,6 +25,14 @@ function showMessage(text, canRetry) {
 }
 retry.onclick = () => window.useBaseMap(currentStyle);
 
+// Keep local streets legible against buildings at night without recolouring imagery.
+const nightPaint={
+    background:'#101d24', water:'#133749', waterway:'#1e5065',
+    landuse_residential:'#17252d', landcover_wood:'#143431', landuse_park:'#183c36',
+    building:'#263941', highway_path:'#3c5058', highway_minor:'#485e68',
+    highway_major_casing:'#68808a', highway_major_inner:'#435b69', highway_major_subtle:'#475d68',
+    highway_motorway_casing:'#957c58', highway_motorway_inner:'#7f694d', highway_motorway_subtle:'#756448'
+};
 const localName = ['coalesce', ['get', 'name:vi'], ['get', 'name_vi'], ['get', 'name'], ['get', 'name_en'], ''];
 
 async function baseStyle(name) {
@@ -35,6 +43,9 @@ async function baseStyle(name) {
         const style = await response.json();
         style.layers = style.layers.filter(layer => layer.type !== 'fill-extrusion');
         for (const layer of style.layers) {
+            if (name==='dark' && Object.prototype.hasOwnProperty.call(nightPaint,layer.id)) {
+                layer.paint={...layer.paint,[layer.type+'-color']:nightPaint[layer.id]};
+            }
             if (layer.type !== 'symbol' || !layer.layout || !layer.layout['text-field']) continue;
             if (JSON.stringify(layer.layout['text-field']).includes('"name"')) {
                 layer.layout['text-field'] = localName;
@@ -88,7 +99,7 @@ function addBuildings(style, name, enabled) {
         paint: {
             'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 6],
             'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0],
-            'fill-extrusion-color': name === 'dark' ? '#52738a' : '#e1d5c2',
+            'fill-extrusion-color': name === 'dark' ? '#304956' : '#e1d5c2',
             'fill-extrusion-opacity': 0.86
         }
     });
@@ -157,7 +168,8 @@ window.startMap = function (lat, lon, centerLat, centerLon, zoom, style, threeD)
         if (source) { source.setData(data); return; }
         if (!routeLine.length) return;
         map.addSource('trip', {type:'geojson', data});
-        for (const [id, color, width] of [['edge','#ffffff',9],['line','#2268ec',5.5]]) {
+        const colors=currentStyle==='dark' ? ['#062848','#68cdff'] : ['#ffffff','#2268ec'];
+        for (const [id, color, width] of [['edge',colors[0],9],['line',colors[1],5.5]]) {
             map.addLayer({id:'trip-' + id, type:'line', source:'trip',
                 layout:{'line-cap':'round','line-join':'round'}, paint:{'line-color':color,'line-width':width}});
         }
