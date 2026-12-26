@@ -53,7 +53,7 @@ function startFlatMap(lat, lon, centerLat, centerLon, zoom, style) {
             if (tiles) {
                 const source = new ol.source.XYZ({url: tiles.url, maxZoom: tiles.maxzoom,
                     attributions: tiles.attribution, crossOrigin: 'anonymous'});
-                group.getLayers().push(new ol.layer.Tile({source}));
+                group.getLayers().push(new ol.layer.Tile({source, className:'ol-layer baseRaster'}));
             } else {
                 await olms.apply(group, await baseStyle(style));
             }

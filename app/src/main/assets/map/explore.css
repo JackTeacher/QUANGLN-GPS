@@ -301,3 +301,18 @@ form button { width:48px; color:white; background:var(--pine); }
     #viewport.scenic aside { gap:3px; }
     #viewport.scenic aside button { width:37px; min-height:37px; }
 }
+.night #map { background:#101d24; }
+.night #map:not(.darkBase) .maplibregl-canvas { filter:brightness(.36); }
+.night .baseRaster { filter:brightness(.4) saturate(.7); }
+#traffic { position:absolute; top:74px; right:14px; border-radius:22px; min-height:38px;
+    padding:0 11px; gap:5px; color:var(--pine); font-weight:600; font-size:13px; box-shadow:var(--shadow); }
+#traffic svg { width:18px; }
+.immersive #traffic { top:14px; }
+#viewport.routing #traffic, #viewport.live #traffic { display:none; }
+#panel .trafficOption { padding:8px 0; min-height:56px; }
+#panel .trafficOption em { background:var(--soft); color:var(--pine); padding:4px 9px; border-radius:16px; font-weight:600; }
+#panel .trafficOption canvas { width:32px; height:32px; }
+@media (max-width:358px) {
+    #traffic span:nth-child(2) { display:none; }
+    #traffic { padding:0 10px; }
+}

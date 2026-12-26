@@ -3,6 +3,14 @@
 Các phiên bản được xếp từ mới đến cũ. Mã Android (`versionCode`) dùng để xác định thứ tự cập nhật khi cài APK.
 Bạn có thể đối chiếu các bản đã phát hành tại [GitHub Releases](https://github.com/JackTeacher/QUANGLN-GPS/releases).
 
+## 1.5.2 — Mã Android 16
+
+- Vào **Giả lập GPS → Tìm vị trí mô phỏng** để tìm theo tên hoặc địa chỉ. Chọn kết quả để cập nhật ghim và tọa độ, kể cả khi đang mô phỏng. Địa chỉ nội suy có nhãn **Ước tính**.
+- Thêm nút **Giao thông** ở 4D và 5D với bảy nhóm có thể bật tắt riêng. Chạm biểu tượng để xem thông tin hoặc tìm các điểm gần tâm bản đồ.
+- Bổ sung 141.266 bản ghi từ OpenStreetMap Việt Nam. Phân biệt vị trí biển tốc độ với giới hạn ghi trên đoạn đường. Biểu tượng đèn và camera chỉ thể hiện dữ liệu bản đồ, không cung cấp tín hiệu hoặc hình ảnh trực tiếp.
+- Sửa lỗi bản đồ vẫn sáng khi Android chuyển sang chế độ tối. Ứng dụng nhớ nền đã chọn để khôi phục khi trở về chế độ sáng.
+- Đổi biểu tượng ứng dụng và hình trong phần giới thiệu sang ghim định vị có chữ **LNQ**, viết tắt tên tác giả Lương Ngọc Quảng.
+
 ## 1.5.1 — Mã Android 15
 
 ### Mô phỏng vị trí trong QUANGLN GPS

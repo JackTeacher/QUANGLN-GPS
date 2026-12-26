@@ -18,6 +18,7 @@ const rasters = {
             '(Contains modified Copernicus Sentinel data 2016) · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>'}
 };
 let currentStyle;
+const darkBase=name=>name==='dark' || document.documentElement.classList.contains('night');
 
 function showMessage(text, canRetry) {
     message.hidden = !text;
@@ -70,6 +71,10 @@ async function baseStyle(name) {
             attribution: tiles.attribution},
         openmaptiles: {type: 'vector', url: 'https://tiles.openfreemap.org/planet'}
     }, layers: [{id: 'tiles', type: 'raster', source: 'base'}]};
+    if (darkBase(name)) {
+        style.layers[0].paint={'raster-brightness-max':name==='satellite'?0.55:0.31,
+            'raster-saturation':-0.3,'raster-contrast':0.05};
+    }
     if (name === 'satellite') {
         style.glyphs = 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf';
         style.layers.push({
@@ -112,6 +117,7 @@ window.startMap = function (lat, lon, centerLat, centerLon, zoom, style, mode) {
     const marker = new maplibregl.Marker({element: pin, anchor: 'bottom', draggable: true,
         pitchAlignment: 'viewport', rotationAlignment: 'viewport', subpixelPositioning: true})
         .setLngLat([lon, lat]).addTo(map);
+    const traffic=Traffic.controller(map,document.querySelector('#traffic'));
     let dragging = false;
     function pick(point) {
         const p = point.wrap();
@@ -126,6 +132,8 @@ window.startMap = function (lat, lon, centerLat, centerLon, zoom, style, mode) {
     map.on('click', event => {
         if (dragging || pin.contains(event.originalEvent.target)) return;
         if (styleReady && !routeLine.length) {
+            const road=traffic.pick(event.point);
+            if (road) { window.showTrafficPoint(road); return; }
             const features=map.queryRenderedFeatures(event.point,{layers:[...groups.places,...groups.numbers]});
             const item=Relief.picked(features.find(f=>f.geometry.type==='Point'));
             if (item) { window.mapPicked(item.point,item); return; }
@@ -160,7 +168,7 @@ window.startMap = function (lat, lon, centerLat, centerLon, zoom, style, mode) {
         if (source) { source.setData(data); return; }
         if (!routeLine.length) return;
         map.addSource('trip', {type:'geojson', data});
-        const colors=currentStyle==='dark' ? ['#062848','#68cdff'] : ['#ffffff','#2268ec'];
+        const colors=darkBase(currentStyle) ? ['#062848','#68cdff'] : ['#ffffff','#2268ec'];
         for (const [id, color, width] of [['edge',colors[0],9],['line',colors[1],5.5]]) {
             map.addLayer({id:'trip-' + id, type:'line', source:'trip',
                 layout:{'line-cap':'round','line-join':'round'}, paint:{'line-color':color,'line-width':width}});
@@ -172,6 +180,7 @@ window.startMap = function (lat, lon, centerLat, centerLon, zoom, style, mode) {
     }
     map.on('dragstart',()=>window.pauseFollow && window.pauseFollow());
     window.atlas = {
+        traffic,
         follow(p,first) {
             map.easeTo({center:p,zoom:16.5,offset:[0,Math.min(55,map.getContainer().clientHeight*.11)],
                 duration:first?0:800,easing:t=>t});
@@ -271,6 +280,12 @@ window.startMap = function (lat, lon, centerLat, centerLon, zoom, style, mode) {
         try { localStorage.setItem('mapDetail',JSON.stringify(options)); } catch (_) {}
         updateLayers();
     };
+    function refreshTraffic() {
+        const viewport=document.querySelector('#viewport');
+        traffic.set(styleReady && mode>=4 && !routeLine.length &&
+            !viewport.classList.contains('live') && !viewport.classList.contains('routing'));
+    }
+    new MutationObserver(refreshTraffic).observe(document.querySelector('#viewport'),{attributes:true,attributeFilter:['class']});
     function updateLayers() {
         if (!styleReady) return;
         const terrain=!terrainFailed && !routeLine.length && (mode>=4 || (mode===3 && currentStyle==='topo'));
@@ -279,10 +294,11 @@ window.startMap = function (lat, lon, centerLat, centerLon, zoom, style, mode) {
             const visibility=visible[key]?'visible':'none';
             if (map.getLayoutProperty(id,'visibility')!==visibility) map.setLayoutProperty(id,'visibility',visibility);
         }
-        const dark=currentStyle==='dark', enhanced=mode>=4 && !routeLine.length;
+        const dark=darkBase(currentStyle), enhanced=mode>=4 && !routeLine.length;
         map.setLight({anchor:'map',position:[1.3,215,48],color:dark?'#cee4ff':'#fff3dc',intensity:enhanced?0.51:0.36});
         map.setSky(enhanced?Relief.sky(dark):null);
         if (!!map.getTerrain()!==terrain) map.setTerrain(terrain?{source:'elevation',exaggeration:1.25}:null);
+        refreshTraffic();
     }
     function stopOrbit() {
         if (!orbiting) return;
@@ -353,8 +369,9 @@ window.startMap = function (lat, lon, centerLat, centerLon, zoom, style, mode) {
     let failed = false;
     map.on('style.load', () => {
         styleReady=true;
+        document.querySelector('#map').classList.toggle('darkBase',darkBase(currentStyle));
         // One constant pattern keeps adjacent tiles on the same texture as the camera tilts.
-        if (!map.hasImage('facade')) map.addImage('facade',Relief.facade(currentStyle==='dark'),{pixelRatio:4});
+        if (!map.hasImage('facade')) map.addImage('facade',Relief.facade(darkBase(currentStyle)),{pixelRatio:4});
         updateLayers();
         drawRoute();
     });
@@ -391,11 +408,12 @@ window.startMap = function (lat, lon, centerLat, centerLon, zoom, style, mode) {
             const [next,features] = await Promise.all([baseStyle(name),towerData]);
             if (id !== request) return;
             towers=features;
-            groups=Relief.detailLayers(next,name,localName);
-            Relief.addTowers(next,groups,towers,name==='dark' || name==='satellite');
+            groups=Relief.detailLayers(next,darkBase(name)?'dark':name,localName);
+            Relief.addTowers(next,groups,towers,darkBase(name) || name==='satellite');
             const zoom=frame(map.getCenter().toArray(),map.getZoom());
             if (!styleReady && zoom<map.getZoom()) map.setZoom(zoom);
             terrainFailed=false;
+            if (styleReady) traffic.set(false);
             if (styleReady && map.getTerrain()) map.setTerrain(null);
             styleReady = false;
             loading = false;

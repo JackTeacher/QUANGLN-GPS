@@ -15,7 +15,7 @@ import org.json.JSONObject;
 import java.io.IOException;
 
 final class PositionMap extends WebView {
-    interface Listener { void onPick(double latitude, double longitude); }
+    interface Listener { void onPick(double latitude, double longitude, String simulationName); }
 
     private static final String HOST = "appassets.androidplatform.net";
     private static final String PAGE = "https://" + HOST + "/map/index.html";
@@ -26,7 +26,7 @@ final class PositionMap extends WebView {
     private String updateVersion = "";
     private double latitude, longitude, centerLat, centerLon, zoom;
     private String mapStyle;
-    private boolean ready, night;
+    private boolean ready, night, pendingSimulationSearch;
 
     @SuppressLint("SetJavaScriptEnabled")
     PositionMap(Context context, double lat, double lon, String style, Bundle state, Listener listener,
@@ -91,6 +91,7 @@ final class PositionMap extends WebView {
                         + "," + centerLon + "," + zoom + "," + JSONObject.quote(mapStyle) + "," + dimension + ")", null);
                 evaluateJavascript("window.initExplore(" + latitude + "," + longitude + "," + mocking + "," + simulatedFix + ")", null);
                 updateBadge(updateVersion);
+                if (pendingSimulationSearch) searchSimulation();
             }
         });
         addJavascriptInterface(new Bridge(), "PointPicker");
@@ -139,12 +140,12 @@ final class PositionMap extends WebView {
             getContext().getSharedPreferences("point", Context.MODE_PRIVATE)
                     .edit().putInt("dimension", mode).apply();
         }
-        @JavascriptInterface public void picked(double lat, double lon) {
+        @JavascriptInterface public void picked(double lat, double lon, String simulationName) {
             if (!(Math.abs(lat) <= 90 && Math.abs(lon) <= 180)) return;
             post(() -> {
                 latitude = lat;
                 longitude = lon;
-                listener.onPick(lat, lon);
+                if (isAttachedToWindow()) listener.onPick(lat, lon, simulationName);
             });
         }
         @JavascriptInterface public void camera(double lat, double lon, double level) {
@@ -155,6 +156,17 @@ final class PositionMap extends WebView {
                 zoom = level;
             });
         }
+    }
+
+    void searchSimulation() {
+        pendingSimulationSearch = !ready;
+        if (!ready) return;
+        requestFocus();
+        evaluateJavascript("window.searchSimulation()", result -> {
+            if (!isAttachedToWindow()) return;
+            getContext().getSystemService(android.view.inputmethod.InputMethodManager.class)
+                    .showSoftInput(this, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);
+        });
     }
 
     void updateBadge(String version) {
@@ -210,7 +222,7 @@ final class PositionMap extends WebView {
     }
 
     void useStyle(String style) {
-        if (mapStyle.equals(style)) return;
+        // Raster styles keep the same name, but their paint changes with night mode.
         mapStyle = style;
         if (ready) evaluateJavascript("window.useBaseMap(" + JSONObject.quote(style) + ")", null);
     }

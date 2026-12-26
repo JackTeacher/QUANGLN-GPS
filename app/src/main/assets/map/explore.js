@@ -161,7 +161,7 @@ function reset() {
     atlas.badges([]);
     atlas.user(simulated?.point || null);
 }
-function select(item, center=true, history=true) {
+function select(item, center=true, history=true, simulation=false) {
     if (!Roads.valid(item.point)) return;
     close();
     reset();
@@ -171,7 +171,8 @@ function select(item, center=true, history=true) {
     save('selection',item);
     atlas.pin(item.point);
     if (center) atlas.focus(item.point,16);
-    PointPicker.picked(item.point[1],item.point[0]);
+    const label=simulation ? (item.approximate?'Ước tính · ':'')+item.name.slice(0,130) : '';
+    PointPicker.picked(item.point[1],item.point[0],label);
     render();
 }
 function render() {
@@ -269,14 +270,20 @@ const cityReady=Promise.all([asset('houses'),asset('places'),towerData]).then(([
     citySearch=City.index(houses,places.concat(towers.map(t=>[t.name,Math.round(t.point[0]*1e6),Math.round(t.point[1]*1e6),t.address])));
 }).catch(()=>{ /* Photon can still supply online suggestions. */ });
 const searchCache=new Map();
-function search(from=false) {
-    const id=dialog(from ? 'Tìm điểm xuất phát' : 'Tìm địa điểm');
+window.searchSimulation=()=>search(false,true);
+function search(from=false,simulation=false) {
+    const id=dialog(simulation ? 'Tìm vị trí mô phỏng' : from ? 'Tìm điểm xuất phát' : 'Tìm địa điểm');
     $('shade').classList.add('searching');
     const form=element('form','lookup'), input=element('input');
-    input.placeholder=from ? 'Tìm điểm xuất phát' : 'Tìm địa điểm, địa chỉ';
+    input.placeholder=simulation ? 'Tìm vị trí mô phỏng' : from ? 'Tìm điểm xuất phát' : 'Tìm địa điểm, địa chỉ';
     input.type='search'; input.maxLength=150; input.autocomplete='off';
     input.setAttribute('aria-label',input.placeholder);
-    const back=actionIcon('back','Quay lại',()=>from ? planner() : close());
+    function goBack() {
+        if (from) { planner(); return; }
+        close();
+        if (simulation) PointPicker.action('mock');
+    }
+    const back=actionIcon('back','Quay lại',goBack);
     const clear=actionIcon('close','Xóa nội dung',()=>{input.value=''; refresh(); input.focus();});
     clear.className='erase';
     clear.type=back.type='button';
@@ -313,7 +320,7 @@ function search(from=false) {
     }
     scope.onclick=locateHere;
     searchSession={
-        from,
+        goBack,
         done(p) {
             if (panelID!==id) return;
             locating=false;
@@ -335,7 +342,10 @@ function search(from=false) {
                 item.address=streetLookup(item.point);
             }
             const line=element('div','suggestion'+(item.approximate?' estimate':''));
-            const choose=button('',null,()=>from ? plan(item) : select(item));
+            const choose=button('',null,()=>{
+                if (from) { plan(item); return; }
+                select(item,true,true,simulation);
+            });
             const pinCol=element('span','placeMark');
             pinCol.append(icon('pin'),element('small','',km(item.gap)));
             const copy=element('span','placeText');
@@ -366,7 +376,7 @@ function search(from=false) {
             list.prepend(row('pin','Nhập tọa độ','Chọn điểm đến theo vĩ độ và kinh độ',()=>{
                 close(); PointPicker.action('coordinates');
             }));
-            if (from) list.firstChild.remove();
+            if (from || simulation) list.firstChild.remove();
             if (read('recent').length) list.append(button('Xóa lịch sử',null,()=>{save('recent',[]); refresh();},'wide'));
             status.textContent='Khi gõ, từ khóa và vị trí gần đúng được gửi đến Photon.';
             return;
@@ -415,7 +425,7 @@ function search(from=false) {
     form.onsubmit=e=>{e.preventDefault(); input.blur(); refresh(true);};
     input.oninput=()=>refresh();
     scopeText(); refresh(); input.focus();
-    if (!mocking && PointPicker.canLocate()) locateHere();
+    if (!simulation && !mocking && PointPicker.canLocate()) locateHere();
 }
 const categories=[
     ['coffee','Cà phê','cafe','#ab602e'],['food','Ăn uống','restaurant|fast_food','#cf5524'],
@@ -959,6 +969,61 @@ window.fullscreenLabel=on=>{
     $('expand').setAttribute('aria-label',on?'Thu nhỏ':'Toàn màn hình');
     $('expand').replaceChildren(icon(on?'shrink':'expand'));
 };
+window.showTrafficPoint=item=>{
+    const [title,detail]=Traffic.describe(item.kind,item.value);
+    dialog(title);
+    if (detail) note(detail);
+    note(coord(item.point)+' · Cách ghim '+km(Roads.distance(selected.point,item.point)));
+    note('Dữ liệu tham khảo © OpenStreetMap. Luôn theo tín hiệu và biển báo tại chỗ.');
+    panel.append(button('Chọn vị trí này','pin',()=>{
+        close();
+        window.mapPicked(item.point,{name:title,address:detail || coord(item.point),point:item.point});
+        atlas.focus(item.point,17);
+    },'wide primary'));
+};
+function trafficIcon(choice,kind,value) {
+    const canvas=element('canvas');
+    canvas.width=canvas.height=72;
+    canvas.getContext('2d').putImageData(Traffic.icon(kind,value),0,0);
+    choice.querySelector('.symbol').replaceChildren(canvas);
+}
+function nearbyTraffic() {
+    dialog('Gần tâm bản đồ');
+    const items=atlas.traffic.nearby();
+    panel.append(button('Chọn lớp hiển thị','sliders',()=>$('traffic').click(),'wide'));
+    if (!items.length) { note('Chưa có điểm thuộc lớp đang bật trong bán kính 3,8 km.'); return; }
+    note('Tối đa 3 điểm gần nhất mỗi nhóm · Khoảng cách thẳng · © OpenStreetMap');
+    for (const item of items) {
+        const [name,detail]=Traffic.describe(item.kind,item.value);
+        const entry=row('pin',name,detail || coord(item.point),()=>{
+            atlas.focus(item.point,17);
+            window.showTrafficPoint(item);
+        },km(item.distance));
+        entry.classList.add('trafficOption');
+        trafficIcon(entry,item.kind,item.value);
+        panel.append(entry);
+    }
+}
+$('traffic').onclick=()=>{
+    dialog('Lớp giao thông');
+    const traffic=atlas.traffic;
+    panel.append(button('Xem điểm gần tâm bản đồ','locate',nearbyTraffic,'wide'));
+    const examples={camera:'camera',signal:'signal',sign:'sign',speed:'limit',safety:'rail',crossing:'crossing',service:'fuel'};
+    for (const [id,name,info] of Traffic.groups) {
+        const update=()=>{
+            const on=traffic.options[id];
+            choice.setAttribute('aria-pressed',String(on));
+            choice.querySelector('em').textContent=on?'Bật':'Tắt';
+        };
+        const choice=row('pin',name,info,()=>{traffic.toggle(id); update();},'Bật');
+        choice.classList.add('trafficOption');
+        trafficIcon(choice,examples[id],50);
+        update();
+        panel.append(choice);
+    }
+    note('Phóng gần để xem thêm. Viền đỏ là biển tốc độ, viền xám là thông tin trên đoạn đường. Camera tím là giám sát giao thông, camera đỏ là đo tốc độ.');
+    note('© OpenStreetMap Việt Nam · 25/12/2026. Dữ liệu có thể thiếu. Đèn hiển thị vị trí, không hiển thị pha đèn trực tiếp.');
+};
 $('detail').onclick=()=>{
     dialog('Chi tiết bản đồ');
     for (const [id,glyph,title,info] of [
@@ -994,7 +1059,7 @@ $('home').onclick=()=>{close();reset();atlas.focus(selected.point,15);render();}
 $('close').onclick=close;
 $('shade').onclick=e=>{ if (e.target===$('shade')) close(); };
 window.exploreBack = () => {
-    if (searchSession && searchSession.from) planner();
+    if (searchSession) searchSession.goBack();
     else if (!$('shade').hidden) close();
     else if (document.body.classList.contains('immersive')) $('expand').click();
     else if (tracking || pendingFix) { stopAndRender(); $('toast').hidden=true; }

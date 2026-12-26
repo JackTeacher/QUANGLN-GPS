@@ -1,7 +1,9 @@
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48">
-    <path android:fillColor="#154B40" android:pathData="M10,0h28q10,0 10,10v28q0,10 -10,10h-28q-10,0 -10,-10v-28q0,-10 10,-10z" />
-    <path android:strokeColor="#D8F69E" android:strokeWidth="2.5" android:fillColor="#00000000"
-        android:pathData="M24,11a13,13 0,1 1,0,26a13,13 0,1 1,0,-26M24,6v9M24,33v9M6,24h9M33,24h9" />
-    <path android:fillColor="#D8F69E" android:pathData="M24,20a4,4 0,1 1,0,8a4,4 0,1 1,0,-8" />
-</vector>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="#0A3640"/>
+            <corners android:radius="12dp"/>
+        </shape>
+    </item>
+    <item android:drawable="@drawable/author_mark"/>
+</layer-list>

@@ -8,6 +8,7 @@
 
 | Phiên bản | Mã Android | Trạng thái |
 | --- | --- | --- |
+| 1.5.2 | 16 | Tìm vị trí mô phỏng, lớp giao thông 4D/5D, nền tối và logo LNQ |
 | 1.5.1 | 15 | Mô phỏng vị trí trong ứng dụng bằng ghim và cảm biến |
 | [1.5.0](https://github.com/JackTeacher/QUANGLN-GPS/releases/tag/v1.5.0) | 14 | Bản đồ chi tiết, địa hình 4D và góc nhìn 5D |
 | [1.4.0](https://github.com/JackTeacher/QUANGLN-GPS/releases/tag/v1.4.0) | 13 | Giọng Việt, cảnh báo vượt tốc độ và giao diện sáng tối |
@@ -34,9 +35,13 @@ Bốn nút góc nhìn nằm dưới ô tìm kiếm. Chạm biểu tượng thanh
 
 4D và 5D là hai góc nhìn do ứng dụng đặt tên. Cả hai dùng lưới độ cao [Mapzen](https://registry.opendata.aws/terrain-tiles/) với hệ số chiều đứng 1,25. Ứng dụng dùng dữ liệu hình khối của [OpenFreeMap](https://openfreemap.org/). Chiều cao mô hình có thể là ước tính. Màu, cửa sổ và bóng được mô phỏng, không phải ảnh chụp. Ở nơi thiếu dữ liệu, công trình có thể không hiện. Khi xem tuyến, ứng dụng ẩn bớt chi tiết và tắt địa hình nổi. Nếu máy thiếu WebGL 2, ứng dụng dùng bản đồ 2D dự phòng.
 
+Từ bản 1.5.2, chọn **4D** hoặc **5D** rồi mở **Giao thông**. Bảy nhóm gồm camera, đèn tín hiệu, biển báo, giới hạn tốc độ, điểm cần chú ý, lối qua đường và tiện ích dọc đường. Ứng dụng ghi nhớ từng lựa chọn. Phóng gần để hiện thêm biểu tượng. Chạm một điểm để xem chi tiết hoặc đặt ghim. **Xem điểm gần tâm bản đồ** liệt kê tối đa ba điểm mỗi nhóm đang bật, theo khoảng cách thẳng trong bán kính 3,8 km.
+
+Đèn tín hiệu chỉ có thông tin vị trí. Ứng dụng không hiển thị pha đèn, hình ảnh trực tiếp hay xác nhận chức năng xử phạt của camera. Mốc tốc độ viền xám biểu thị thông tin trên đoạn đường. Biển viền đỏ có tọa độ biển theo bản đồ. Dữ liệu có thể thiếu hoặc đã thay đổi. Hãy tuân theo tín hiệu và biển báo thực tế.
+
 ## Dẫn đường từ bản 1.4.0
 
-Màn hình hiển thị **Tới sau …**, quãng đường còn lại, giờ đến và tiến độ. Nhãn **Mô phỏng** xuất hiện khi xem thử. Giao diện theo chế độ sáng tối của Android. Trong **Chọn bản đồ nền**, chọn **Tự động · Theo hệ thống** để ứng dụng đổi cả nền bản đồ. Các lớp chọn thủ công được giữ nguyên.
+Màn hình hiển thị **Tới sau …**, quãng đường còn lại, giờ đến và tiến độ. Nhãn **Mô phỏng** xuất hiện khi xem thử. Giao diện theo chế độ sáng tối của Android. Từ bản 1.5.2, khi máy chuyển sang tối, nền vector chuyển sang bảng màu tối, còn nền ảnh vệ tinh, địa hình và OpenStreetMap dạng ảnh được giảm độ sáng. Khi máy về chế độ sáng, ứng dụng khôi phục nền đã chọn.
 
 Mở **Thiết lập → Cảnh báo tốc độ** trước khi đi. Mặc định là **Giọng Việt**, có thể nghe thử hoặc đổi sang **Tiếng bíp** hay **Im lặng**. Khi thiếu giọng Việt ngoại tuyến, ứng dụng chuyển sang tiếng bíp. Chọn **Cài giọng Việt** để mở trình cài dữ liệu giọng nói của Android nếu máy hỗ trợ. Nút âm thanh trên bản đồ tắt hoặc bật lại chế độ nghe.
 
@@ -84,6 +89,8 @@ Mục **Giả lập GPS** giữ hai chế độ trước đây. Hãy dừng gi�
 
 ## Giả lập GPS từ bản 1.5.1
 
+Từ bản 1.5.2, mở **Giả lập GPS → Tìm vị trí mô phỏng** và nhập địa chỉ hoặc tên địa điểm. Khi chọn kết quả, ứng dụng trở lại hộp thoại với tên và tọa độ mới. Kiểm tra vị trí có nhãn **Ước tính** trước khi bắt đầu. Nếu đã có phiên đang chạy, chọn kết quả trong ô này sẽ di chuyển ngay vị trí mô phỏng. Quay lại để hủy tìm kiếm và giữ vị trí cũ.
+
 Thả ghim hoặc nhập tọa độ, mở **Giả lập GPS** rồi chọn phạm vi. Cả hai cách đều dùng được khi tắt **Buộc thực hiện các phép đo GNSS đầy đủ**.
 
 - **Trong app** là lựa chọn mặc định. Chọn **Bắt đầu mô phỏng** để dùng ghim làm vị trí của bạn trong QUANGLN GPS. Không cần quyền GPS hoặc Tùy chọn nhà phát triển. Chấm xanh dương là vị trí mô phỏng. Chọn một điểm đến khác, bấm **Chỉ đường → Từ vị trí mô phỏng** hoặc tìm kiếm gần chấm xanh. Dùng **Đặt lại tại ghim** để chuyển điểm mô phỏng sang ghim mới. Vị trí của ứng dụng khác vẫn giữ nguyên.
@@ -119,4 +126,6 @@ Ba tệp `houses.json`, `places.json`, `signs.json` trong [assets/map](app/src/m
 
 Tệp [towers.json](app/src/main/assets/map/towers.json) là dữ liệu phái sinh từ cùng bản trích xuất Geofabrik, © OpenStreetMap contributors, [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Có 2.437 bản ghi công trình hoặc phần công trình có tên trong tệp Việt Nam, lọc theo chiều cao từ 24 m hoặc ít nhất 8 tầng. Mỗi dòng lưu tên, kinh độ và vĩ độ nhân một triệu, chiều cao tính bằng mét và số tầng. Giá trị 0 biểu thị thiếu số liệu. Tên [Landmark 81](https://vincom.com.vn/vincom-center-landmark-81/gioi-thieu) được bổ sung cho bản ghi Vincom Center tương ứng. Khi căn khung hình, ứng dụng ước tính 3 m mỗi tầng nếu thiếu chiều cao.
 
-Để tạo lại dữ liệu với Python và gói `osmium==4.4.0`, tải tệp Vietnam OSM PBF từ Geofabrik rồi chạy `python tools/build_city.py vietnam-latest.osm.pbf` và `python tools/build_towers.py vietnam-latest.osm.pbf`. Kiểm tra bằng `node tests/city.test.js`, `node tests/roads.test.js`, `node tests/trips.test.js`, `node tests/relief.test.js` và `node tests/speed.test.js`. Khi dùng bản dữ liệu mới, cần kiểm tra lại các địa chỉ mẫu và cập nhật ngày trích xuất trong phần giới thiệu.
+Tệp [traffic.json](app/src/main/assets/map/traffic.json) là dữ liệu phái sinh từ [Geofabrik Việt Nam](https://download.geofabrik.de/asia/vietnam.html) ngày 25/12/2026, © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Tệp có 141.266 bản ghi, gồm 11.279 điểm đèn tín hiệu, 47 camera tốc độ và 18 camera giao thông. Mỗi ô rộng 0,05 độ lưu loại, kinh độ và vĩ độ nhân một triệu cùng thông tin bổ sung nếu có. Dữ liệu lớp giao thông được đọc từ APK khi mở 4D hoặc 5D.
+
+Để tạo lại dữ liệu với Python và gói `osmium==4.4.0`, tải tệp Vietnam OSM PBF từ Geofabrik rồi chạy `python tools/build_city.py vietnam-latest.osm.pbf`, `python tools/build_towers.py vietnam-latest.osm.pbf` và `python tools/build_traffic.py vietnam-latest.osm.pbf`. Kiểm tra bằng `node tests/city.test.js`, `node tests/roads.test.js`, `node tests/trips.test.js`, `node tests/relief.test.js`, `node tests/speed.test.js` và `node tests/traffic.test.js`. Khi dùng bản dữ liệu mới, cần kiểm tra lại các địa chỉ mẫu và cập nhật ngày trích xuất trong phần giới thiệu.

@@ -40,7 +40,8 @@ public class MainActivity extends Activity {
     private TextView latValue, lonValue, status, error;
     private Button toggle;
     private RadioButton fixedMode, walkingMode, localScope, systemScope;
-    private TextView scopeInfo;
+    private TextView scopeInfo, simulationResult;
+    private String simulationName;
     private Button relocate;
     private boolean local;
     private LinearLayout stepSettings;
@@ -92,7 +93,7 @@ public class MainActivity extends Activity {
             });
         }
         setContentView(root);
-        positionMap = new PositionMap(this, latitude, longitude, actualMap(), state, this::setPoint, this::mapAction);
+        positionMap = new PositionMap(this, latitude, longitude, actualMap(), state, this::picked, this::mapAction);
         root.addView(positionMap, MATCH, MATCH);
         updates = new AppUpdates(this, positionMap);
         device = new DeviceLocation(this, positionMap);
@@ -108,7 +109,10 @@ public class MainActivity extends Activity {
     }
 
     private String actualMap() {
-        return mapIndex == 0 ? (night ? "dark" : "liberty") : MAP_STYLES[mapIndex];
+        String style = MAP_STYLES[mapIndex];
+        // Retain the daytime preference. Image tiles have their own night treatment.
+        if (night && !style.equals("satellite") && !style.equals("topo") && !style.equals("osm")) return "dark";
+        return mapIndex == 0 ? "liberty" : style;
     }
 
     private void applyPalette(Configuration config) {
@@ -156,6 +160,15 @@ public class MainActivity extends Activity {
         latValue = coordinate(readout, "VĨ ĐỘ");
         lonValue = coordinate(readout, "KINH ĐỘ");
         page.addView(readout);
+        Button find = button("Tìm vị trí mô phỏng", false, v -> {
+            simulator.dismiss();
+            positionMap.searchSimulation();
+        });
+        find.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.search_pin, 0, 0, 0);
+        find.getCompoundDrawablesRelative()[0].setTint(green);
+        add(page, find, 10);
+        simulationResult = label("", 14, green, true);
+        add(page, simulationResult, 6);
         RadioGroup scopes = new RadioGroup(this);
         scopes.setOrientation(LinearLayout.HORIZONTAL);
         scopes.setBackground(shape(surface, border, 12));
@@ -378,7 +391,7 @@ public class MainActivity extends Activity {
         add(content, label(getString(R.string.author_label), 14, muted, false), 18);
         add(content, label(getString(R.string.author_name), 19, green, true), 2);
 
-        add(content, label("Dữ liệu TP.HCM và cao ốc Việt Nam © OpenStreetMap contributors · ODbL 1.0\nGeofabrik Việt Nam, 25/12/2026\nwww.openstreetmap.org/copyright", 13, muted, false), 16);
+        add(content, label("Dữ liệu TP.HCM, cao ốc và giao thông Việt Nam © OpenStreetMap contributors · ODbL 1.0\nGeofabrik Việt Nam, 25/12/2026\nwww.openstreetmap.org/copyright", 13, muted, false), 16);
         new AlertDialog.Builder(this).setTitle(R.string.about)
                 .setView(scroll).setPositiveButton(R.string.close, null).show();
     }
@@ -506,7 +519,17 @@ public class MainActivity extends Activity {
         error.setVisibility(GpsService.lastError == null ? View.GONE : View.VISIBLE);
     }
 
+    private void picked(double lat, double lon, String name) {
+        setPoint(lat, lon);
+        if (name == null || name.isEmpty() || isFinishing() || isDestroyed()) return;
+        simulationName = name;
+        if (GpsService.active != null && GpsService.active.localOnly()) GpsService.active.move(lat, lon);
+        showState();
+        simulator.show();
+    }
+
     private void setPoint(double lat, double lon) {
+        simulationName = null;
         latitude = lat;
         longitude = lon;
         prefs.edit().putLong("latitude", Double.doubleToRawLongBits(lat))
@@ -520,6 +543,9 @@ public class MainActivity extends Activity {
     private void refreshPoint() {
         GpsService service = GpsService.active;
         boolean simulated = service != null && service.localOnly();
+        boolean matches = (!simulated || (service.latitude == latitude && service.longitude == longitude));
+        simulationResult.setText(simulationName);
+        simulationResult.setVisibility(matches && simulationName != null ? View.VISIBLE : View.GONE);
         latValue.setText(degrees(simulated ? service.latitude : latitude));
         lonValue.setText(degrees(simulated ? service.longitude : longitude));
     }
