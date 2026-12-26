@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="stylesheet" href="vendor/ol.css">
+    <link rel="stylesheet" href="vendor/maplibre-gl.css">
+    <link rel="stylesheet" href="map.css">
+    <script defer src="vendor/ol.js"></script>
+    <script defer src="vendor/olms.js"></script>
+    <script defer src="vendor/maplibre-gl.js"></script>
+    <script defer src="flat.js"></script>
+    <script defer src="map.js"></script>
+</head>
+<body>
+    <main id="map" aria-label="Bản đồ chọn vị trí GPS"></main>
+    <div id="modes" role="group" aria-label="Góc nhìn bản đồ">
+        <button id="flat" aria-pressed="true">2D</button>
+        <button id="perspective" aria-pressed="false">3D</button>
+    </div>
+    <div id="pin" role="img" aria-label="Ghim vị trí đã chọn"><i></i></div>
+    <div id="message" role="status"><span>Đang tải bản đồ…</span> <button hidden>Thử lại</button></div>
+</body>
+</html>

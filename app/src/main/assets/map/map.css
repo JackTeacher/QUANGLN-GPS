@@ -1,0 +1,33 @@
+html, body, #map { margin: 0; height: 100%; width: 100%; overflow: hidden; }
+body { background: #e9eee7; font: 14px sans-serif; color: #163c32; }
+#map { touch-action: none; }
+#modes {
+    position: absolute; top: 10px; right: 10px; display: flex; padding: 3px;
+    background: white; border-radius: 10px; box-shadow: 0 1px 5px #0003;
+}
+#modes button {
+    border: none; background: transparent; color: #145446; font: bold 14px sans-serif;
+    width: 44px; height: 36px; border-radius: 7px;
+}
+#modes button[aria-pressed=true] { color: white; background: #145446; }
+#modes button[aria-disabled=true] { color: #798580; }
+.maplibregl-ctrl-group button { width: 35px; height: 35px; }
+.maplibregl-ctrl-attrib { font: 10px/13px sans-serif; max-width: 100%; }
+.maplibregl-ctrl-bottom-right { max-width: 100%; }
+#pin.maplibregl-marker { position: absolute; }
+.ol-control button { color: #145446; font-size: 20px; width: 32px; height: 32px; }
+.ol-attribution { max-width: 94%; font-size: 10px; }
+#pin { position: relative; width: 40px; height: 48px; touch-action: none; user-select: none; }
+#pin i {
+    position: absolute; box-sizing: border-box; height: 30px; width: 30px; top: 13px; left: 5px;
+    background: #145446; border: 2px solid white; border-radius: 50% 50% 3px 50%;
+    transform: rotate(45deg); box-shadow: 1px 2px 5px #0004; pointer-events: none;
+}
+#pin i::after {
+    content: ''; position: absolute; inset: 8px; border-radius: 50%; background: #d8f5a7;
+}
+#message {
+    position: absolute; bottom: 32px; right: 8px; max-width: 72%; background: #fffffff2;
+    padding: 7px 9px; border-radius: 6px; box-shadow: 0 1px 4px #0002;
+}
+#message button { border: 0; background: #145446; padding: 5px 8px; border-radius: 4px; color: white; }
