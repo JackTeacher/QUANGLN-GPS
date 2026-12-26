@@ -18,6 +18,8 @@
     <script defer src="trips.js"></script>
     <script defer src="city.js"></script>
     <script defer src="speed.js"></script>
+    <script defer src="vietnam.js"></script>
+    <script defer src="local-layers.js"></script>
     <script defer src="explore.js"></script>
 </head>
 <body>
@@ -26,6 +28,7 @@
     <header>
         <div class="finder">
             <button id="search"><span data-icon="search"></span>Tìm địa điểm, địa chỉ</button>
+            <button id="catalog" aria-label="Danh mục địa điểm" data-icon="catalog"></button>
             <button id="gear" aria-label="Thiết lập" data-icon="gear"></button>
         </div>
         <div id="categories"><button id="update" hidden></button></div>
@@ -42,6 +45,7 @@
         <button id="angle"><span data-icon="mountain"></span><span>Toàn cảnh</span></button>
         <button id="orbit" aria-pressed="false"><span data-icon="orbit"></span><span>Xoay 360°</span></button>
     </div>
+    <button hidden id="categoryFilter"></button>
     <div id="pin" role="img" aria-label="Ghim vị trí đã chọn"><i></i></div>
     <div id="message" role="status"><span>Đang tải bản đồ…</span> <button hidden>Thử lại</button></div>
     <aside>

@@ -54,7 +54,7 @@ final class PositionMap extends WebView {
                 Uri uri = request.getUrl();
                 if (!HOST.equals(uri.getHost())) return null;
                 String path = uri.getPath();
-                if (path == null || !path.matches("/map/(vendor/)?[a-zA-Z0-9_-]+\\.(js|css|html|json)"))
+                if (path == null || !path.matches("/map/((vendor|vn)/)?[a-zA-Z0-9_-]+\\.(js|css|html|json)"))
                     return new WebResourceResponse("text/plain", "UTF-8", null);
                 String type = path.endsWith(".json") ? "application/json" : path.endsWith(".js") ? "application/javascript"
                         : path.endsWith(".css") ? "text/css" : "text/html";

@@ -125,8 +125,8 @@ form button { width:48px; color:white; background:var(--pine); }
 .road-dot.limit { color:#222; border:2.5px solid #cf2e2e; width:25px; height:25px; }
 .road-dot.start, .road-dot.here { color:white; border:3px solid white; background:#2273ec; }
 .road-dot.here { width:27px; height:27px; z-index:3; box-shadow:0 0 0 8px #2c79ef40; }
-.navigating .road-dot.here { background:white; height:41px; width:41px; box-shadow:0 1px 6px #012e4f70; }
-.navigating .arrowhead { width:27px; height:29px; background:#0b6cdd; clip-path:polygon(50% 0,100% 100%,50% 79%,0 100%); transform:rotate(var(--angle,0deg)); }
+.navigating .road-dot.here { box-shadow:0 1px 6px #012e4f70; }
+
 .estimate .placeText small { color:#994709; white-space:normal; }
 .suggestions .line { text-align:left; }
 .suggestions .line small { white-space:normal; }
@@ -316,3 +316,43 @@ form button { width:48px; color:white; background:var(--pine); }
     #traffic span:nth-child(2) { display:none; }
     #traffic { padding:0 10px; }
 }
+#search { min-width:0; white-space:nowrap; overflow:hidden; }
+#catalog { flex:none; width:38px; color:var(--pine); }
+#gear { flex:none; width:37px; }
+#categories button:nth-child(2) { color:var(--pine); }
+@media(min-height:541px) { #viewport:not(.scenic) #catalog { display:none; } }
+@media(max-width:345px) { #search { font-size:14px; } }
+#panel .catalogTabs { display:flex; position:sticky; top:0; background:var(--surface,white); overflow:auto;
+    gap:6px; padding:6px 0 10px; z-index:1; border-bottom:1px solid var(--border); }
+.catalogTabs button { min-height:36px; font-size:13px; flex:none; color:var(--gray); padding:0 12px; }
+.catalogTabs button[aria-pressed=true] { background:var(--pine); color:var(--surface,white); }
+#panel .catalogGrid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; padding-bottom:18px; border-bottom:1px solid var(--border); }
+#panel .catalogGrid button { padding:10px 10px; min-height:47px; font-size:13px; background:var(--soft); color:var(--ink); text-align:left; justify-content:flex-start; border-radius:20px; }
+#panel .catalogGrid svg { width:20px; height:20px; color:var(--accent); }
+.night #panel .catalogGrid svg { color:var(--pine); }
+#panel .allCategories { color:var(--pine); font-size:13px; }
+#map .poiMark { background:var(--accent); color:#fff; border-radius:50%; min-height:25px; width:25px;
+    height:25px; border:2px solid white; box-shadow:0 1px 4px #00273766; }
+#map .poiMark svg { width:15px; height:15px; stroke-width:2.3; }
+#categoryFilter { position:absolute; left:14px; bottom:27px; max-width:70%; color:var(--pine);
+    box-shadow:var(--shadow); padding:0 12px; font-size:13px; min-height:38px; border-radius:24px; }
+.scenic #categoryFilter { bottom:96px; }
+.live #categoryFilter,.routing #categoryFilter,.routing #catalog,.routing #categories { display:none; }
+.laneStrip { display:flex; width:fit-content; overflow:auto; max-width:100%; background:#284853; color:white; border-radius:12px; padding:7px 2px; margin:4px 0; }
+.laneStrip b { flex:none; padding:0 10px; font-size:19px; }
+.laneStrip b+b { border-left:2px dashed #aec7ce; }
+.laneHint { display:flex; gap:8px; align-items:center; width:fit-content; padding:5px 10px; background:#153e45; color:white; border-radius:12px; font-size:13px; margin-top:4px; }
+.laneHint .laneStrip { padding:0; background:transparent; margin:0; }
+.laneHint .laneStrip b { font-size:16px; padding:0 7px; }
+@media(max-height:500px) { .laneHint { display:none; } }
+.road-dot.here .vehicle { display:none; }
+.navigating .road-dot.here { width:46px; height:46px; background:white; }
+.navigating .road-dot.here .vehicle { display:grid; position:relative; place-items:center; width:40px; height:40px; color:#125ca8;
+    transform:rotate(var(--angle,0deg)); transition:transform .35s ease; }
+.vehicle::before { content:''; position:absolute; width:16px; height:9px; top:-9px; background:#006fde; clip-path:polygon(50% 0,100% 100%,50% 75%,0 100%); }
+.vehicle svg { width:29px; height:29px; }
+.vehicle.car svg,.vehicle.scooter svg { width:39px; height:39px; }
+.vehicle.foot svg,.vehicle.bike svg,.vehicle.transit svg { transform:rotate(calc(-1 * var(--angle,0deg))); transition:transform .35s ease; }
+#panel .catalogTabs + h3,#panel .catalogGrid + h3 { margin:16px 0 10px; font-size:16px; }
+#panel .catalogGrid button { border-radius:23px; }
+#viewport.routing #modes { top:74px; }

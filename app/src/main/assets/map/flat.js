@@ -103,7 +103,14 @@ function startFlatMap(lat, lon, centerLat, centerLon, zoom, style) {
             if (fit) view.fit(shape, {padding:[Math.min(152,map.getSize()[1]*.38),62,60,48], maxZoom:17});
         }
     };
-    map.on('singleclick', e => pick(e.coordinate));
+    const local=localLayers(map,true,null,{places:true,lanes:true});
+    window.atlas.local=local;
+    local.update();
+    map.on('singleclick', e => {
+        const lane=local.pick(ol.proj.toLonLat(e.coordinate));
+        if (lane) { window.mapPicked(lane.point,lane); window.laneDetails(lane); }
+        else pick(e.coordinate);
+    });
     map.on('moveend', () => {
         const [x, y] = ol.proj.toLonLat(view.getCenter());
         PointPicker.camera(y, x, view.getZoom());

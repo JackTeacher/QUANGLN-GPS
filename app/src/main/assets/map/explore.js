@@ -5,6 +5,7 @@ const $ = id => document.getElementById(id);
 window.systemTheme=dark=>document.documentElement.classList.toggle('night',dark);
 window.systemTheme(window.matchMedia('(prefers-color-scheme: dark)').matches);
 const paths = {
+    ...Vietnam.icons,
     expand:'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6',
     shrink:'M3 9h6V3m6 0v6h6m0 6h-6v6m-6 0v-6H3',
     sliders:'M3 6h4m4 0h10M3 18h10m4 0h4M7 4h4v4H7zM13 16h4v4h-4z',
@@ -120,6 +121,7 @@ function close() {
     panelID++;
     if (abort) abort.abort();
     $('shade').hidden = true;
+    panel.onscroll=null;
     panel.replaceChildren();
     $('toast').hidden = true;
     $('saved').classList.remove('on');
@@ -230,7 +232,8 @@ function render() {
 }
 function details() {
     dialog(selected.name);
-    if (selected.address) note(selected.address);
+    if (selected.lanes) laneDetail(selected.lanes);
+    else if (selected.address) note(selected.address);
     panel.append(row('pin','Tọa độ',coord(selected.point),()=>{close(); PointPicker.action('coordinates');}));
     panel.append(row('route','Chỉ đường đến đây','Chọn nơi xuất phát',planner));
 }
@@ -298,7 +301,18 @@ function search(from=false,simulation=false) {
     if (!citySearch) cityReady.then(()=>{ if (panelID===id && input.value && citySearch) refresh(); });
     let streetLookup;
     let center=simulated?.point || selected.point, gps=!!simulated, gpsFailed=false, locating=false, seq=0, timer;
+    let loadedCenter,localPoints=[];
     function scopeText() {
+        const anchor=center;
+        if (anchor!==loadedCenter) {
+            loadedCenter=anchor;
+            localPoints=[];
+            Vietnam.places(anchor,3000).then(items=>{
+                if (id!==panelID || anchor!==center) return;
+                localPoints=items;
+                if (input.value) refresh();
+            }).catch(()=>{});
+        }
         scope.replaceChildren(icon(gps?'locate':'pin'),
             locating?'Đang định vị · Tạm dùng ghim':gpsFailed?'Chưa có GPS · Từ ghim':(gps?(simulated?'Mô phỏng':'Từ vị trí của tôi'):'Từ ghim')+' · Gần đến xa',
             element('span','',gps?'Dùng ghim':simulated?'Mô phỏng':mocking?'Giả lập':locating?'Hủy':'Dùng GPS'));
@@ -381,7 +395,7 @@ function search(from=false,simulation=false) {
             status.textContent='Khi gõ, từ khóa và vị trí gần đúng được gửi đến Photon.';
             return;
         }
-        const nearby=Trips.relevant(nearbyPlaces,text).filter(i=>Roads.distance(i.point,center)<3000);
+        const nearby=Trips.relevant([...localPoints,...nearbyPlaces],text).filter(i=>Roads.distance(i.point,center)<3000);
         const city=citySearch ? citySearch(text,center) : [];
         const address=City.address(text);
         const known=[...city,...Trips.relevant(local,text),...nearby];
@@ -427,36 +441,116 @@ function search(from=false,simulation=false) {
     scopeText(); refresh(); input.focus();
     if (!simulation && !mocking && PointPicker.canLocate()) locateHere();
 }
-const categories=[
-    ['coffee','Cà phê','cafe','#ab602e'],['food','Ăn uống','restaurant|fast_food','#cf5524'],
-    ['fuel','Trạm xăng','fuel','#166fc9'],['parking','Bãi đỗ xe','parking','#3c61b9'],
-    ['hospital','Bệnh viện','hospital|clinic','#be4255']
-];
-for (const [glyph,label,tags,color] of categories) {
-    const b=button(label,glyph,()=>nearby(glyph,label,tags));
-    b.firstChild.style.color=color;
-    $('categories').append(b);
+function catalog() {
+    dialog('Danh mục địa điểm');
+    const tabs=element('div','catalogTabs');
+    panel.append(tabs);
+    const groups=[];
+    for (const [title,color,ids] of Vietnam.sections) {
+        const heading=element('h3','',title);
+        const grid=element('div','catalogGrid');
+        const tab=button(title,null,()=>{
+            panel.scrollTop+=heading.getBoundingClientRect().top-tabs.getBoundingClientRect().bottom-12;
+        });
+        tabs.append(tab);
+        groups.push([heading,tab]);
+        for (const kind of ids.split(' ')) {
+            const b=button(Vietnam.names[kind],kind,()=>category(kind));
+            b.style.setProperty('--accent',Vietnam.colors[kind] || color);
+            grid.append(b);
+        }
+        panel.append(heading,grid);
+    }
+    function highlight() {
+        if (!tabs.isConnected) { panel.onscroll=null;return; }
+        let selected=groups[0][1];
+        for (const [heading,tab] of groups) {
+            if (heading.getBoundingClientRect().top<=tabs.getBoundingClientRect().bottom+16) selected=tab;
+        }
+        if (panel.scrollTop+panel.clientHeight>=panel.scrollHeight-2) selected=groups[groups.length-1][1];
+        if (selected.getAttribute('aria-pressed')==='true') return;
+        for (const [,tab] of groups) tab.setAttribute('aria-pressed',String(tab===selected));
+        tabs.scrollLeft=selected.offsetLeft-tabs.offsetLeft-10;
+    }
+    panel.onscroll=highlight;
+    highlight();
 }
-async function nearby(glyph,label,tags) {
-    const reference=simulated?'vị trí mô phỏng':'ghim';
-    const id=dialog(label+' gần '+reference);
-    note('Đang tìm trong bán kính 1,5 km…');
-    const p=simulated?.point || selected.point;
+$('catalog').onclick=catalog;
+function filterPlaces(kind) {
+    const chip=$('categoryFilter');
+    chip.hidden=!kind;
+    if (kind) chip.replaceChildren(icon(kind),element('span','ellipsis',Vietnam.names[kind]),icon('close'));
+    atlas.local.filter(kind);
+}
+$('categoryFilter').onclick=()=>filterPlaces('');
+window.poiButton=item=>{
+    const b=actionIcon(item.category,item.name+' · '+item.address,()=>{
+        window.mapPicked(item.point,item);
+        if (!route && !tracking && !picking) atlas.focus(item.point,17);
+    });
+    b.className='poiMark';
+    b.style.setProperty('--accent',Vietnam.colors[item.category]);
+    b.addEventListener('click',event=>event.stopPropagation());
+    return b;
+};
+async function category(kind,reference=simulated?'mock':'center',radius=5000) {
+    const p=reference==='mock'?simulated?.point:reference==='pin'?selected.point:atlas.local.center();
+    if (!p) return category(kind,'center',radius);
+    const id=dialog(Vietnam.names[kind]);
+    const bar=element('div','catalogTabs');
+    for (const [key,name] of [['center','Tâm bản đồ'],['pin','Ghim'],['mock','Mô phỏng']]) {
+        if (key==='mock' && !simulated) continue;
+        const b=button(name,null,()=>category(kind,key,radius));
+        b.setAttribute('aria-pressed',String(reference===key));
+        bar.append(b);
+    }
+    panel.append(bar,button('Tất cả danh mục','catalog',catalog,'allCategories'));
+    const status=element('p','','Đang tìm…');
+    panel.append(status);
     try {
-        const data=await query(overpass('nwr(around:1500,'+p[1]+','+p[0]+')[amenity~"^('+tags+')$"];out center 250;'));
+        const items=await Vietnam.places(p,radius,kind);
         if (panelID!==id) return;
-        const items=data.elements.map(el=>{
-            const c=el.center || el, point=[c.lon,c.lat], t=el.tags;
-            return {point,gap:Roads.distance(p,point),name:t.name || t.brand || label,
-                address:[t['addr:housenumber'],t['addr:street'],t['addr:city']].filter(Boolean).join(' ')};
-        }).filter(i=>Roads.valid(i.point)).sort((a,b)=>a.gap-b.gap).slice(0,25);
-        panel.replaceChildren();
-        note((items.length?'Khoảng cách thẳng từ ':'Chưa có kết quả quanh ')+reference+' · © OpenStreetMap');
-        results(items,false,glyph);
+        status.textContent=(items.length?'Gần đến xa':'Chưa có dữ liệu')+' trong '+km(radius)+' · © OpenStreetMap';
+        if (items.length) {
+            const focus=button('Xem trên bản đồ','map',()=>{
+                close();filterPlaces(kind);
+                atlas.focus(items[0].point,items[0].gap<800?16:14);
+            },'wide primary');
+            panel.insertBefore(focus,status);
+            for (const item of items.slice(0,40)) {
+                panel.append(row(kind,item.name,item.address || coord(item.point),()=>{
+                    filterPlaces(kind);
+                    if (picking) { plan(item);return; }
+                    select(item);
+                },km(item.gap)));
+            }
+        }
+        if (radius<25000) panel.append(button('Mở rộng đến 25 km','search',()=>category(kind,reference,25000),'wide'));
     } catch (_) {
-        if (id===panelID) { panel.replaceChildren(); note('Chưa tải được dữ liệu khu vực.'); panel.append(button('Thử lại',null,()=>nearby(glyph,label,tags),'wide')); }
+        if (id===panelID) status.textContent='Không đọc được danh mục trên máy.';
     }
 }
+for (const kind of ['catalog','coffee','food','fuel','parking','hospital']) {
+    const b=button(kind==='catalog'?'Danh mục':Vietnam.names[kind],kind,kind==='catalog'?catalog:()=>category(kind));
+    b.firstChild.style.color=Vietnam.colors[kind] || 'var(--pine)';
+    $('categories').append(b);
+}
+function laneDetail(info) {
+    note(info.summary);
+    for (const direction of info.directions) {
+        const {heading,arrows}=Array.isArray(direction)?{arrows:direction}:direction;
+        if (heading) panel.append(element('small','','Hướng '+heading));
+        const strip=element('div','laneStrip');
+        for (const text of arrows) strip.append(element('b','',text));
+        panel.append(strip);
+    }
+    if (info.directions.length) note('Hướng rẽ từ trái sang phải theo từng chiều có dữ liệu. Dấu · là làn chưa rõ hướng.');
+    note('Sơ đồ làn minh họa theo OpenStreetMap. Hãy theo vạch và biển thực tế.');
+}
+window.laneDetails=item=>{
+    if (picking || tracking || route || selected!==item) return;
+    details();
+};
 const preferences={smart:'Cân bằng',short:'Ngắn nhất',traffic:'Nhanh nhất',eco:'Tiết kiệm'};
 let alternatives=[], routeStatus='';
 function planner() {
@@ -571,12 +665,29 @@ function openAlerts() {
     atlas.focus(selected.point,15);
     loadAlerts(selected.point);
 }
+function vehicle(mode) {
+    const frame=element('span','vehicle '+mode);
+    frame.setAttribute('aria-label',Trips.modes[mode]);
+    const art={
+        car:'<rect x="10" y="3" width="20" height="34" rx="7" fill="#1686e9" stroke="#123e72" stroke-width="1.5"/><path d="M12 15Q20 11 28 15L26 19H14ZM14 27H26L28 30H12Z" fill="#103659"/><path d="M12 19V26M28 19V26M14 7H17M23 7H26" stroke="white" stroke-width="2"/><path d="M13 34H17M23 34H27" stroke="#ff7758" stroke-width="2.6"/>',
+        scooter:'<rect x="17" y="2" width="6" height="36" rx="3" fill="#132f45"/><rect x="13" y="10" width="14" height="24" rx="6" fill="#078975"/><path d="M6 12Q20 9 34 12M8 13V8M32 13V8" fill="none" stroke="#102f48" stroke-width="3"/><ellipse cx="20" cy="23" rx="9" ry="7" fill="#1a65bf"/><circle cx="20" cy="16" r="7" fill="#ffbb39" stroke="#773e0b"/><path d="M15 15Q20 10 25 15M17 32h6" fill="none" stroke="white" stroke-width="2"/>'
+    };
+    if (art[mode]) {
+        const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+        svg.setAttribute('viewBox','0 0 40 40');
+        svg.innerHTML=art[mode];
+        frame.append(svg);
+    } else frame.append(icon(mode));
+    return frame;
+}
 window.roadBadge = item => {
     const dot=element('div','road-dot '+item.type);
     dot.setAttribute('aria-label',item.name || (item.type==='start'?'Điểm đi':'Vị trí của tôi'));
     if (item.type==='limit') dot.textContent=item.value;
     else if (item.type==='start') dot.textContent='A';
-    else if (item.type==='here') dot.append(element('i','arrowhead'));
+    else if (item.type==='here') {
+        if (route && tracking) dot.append(vehicle(route.mode));
+    }
     else dot.append(icon(item.type));
     return dot;
 };
@@ -746,6 +857,7 @@ window.deviceFix = (lat,lon,speed,accuracy) => {
     fix={point,speed,accuracy};
     document.body.classList.toggle('navigating',!!route);
     if (mode==='follow') {
+        atlas.user(null);
         $('sound').hidden=previewing;
         $('previewBadge').hidden=!previewing;
         soundIcon();
@@ -762,6 +874,7 @@ window.deviceFix = (lat,lon,speed,accuracy) => {
         && (mode==='follow' || Date.now()-lastFetch>25000)) loadAlerts(point);
     guide(fix);
 };
+let vehicleAngle=0;
 let lastSound=0, motion, markerPoint, following=true, previewing=false, previewTimer;
 const warned=new Map();
 const monitor=new SpeedMonitor();
@@ -830,7 +943,10 @@ function glide(point,turn) {
     const heading=turn && turn.at && turn.gap<22 ?
         Roads.heading(turn.at,Roads.at(route.line,turn.along+10)) :
         from && Roads.distance(from,point)>4 ? Roads.heading(from,point) : null;
-    if (heading!=null) $('viewport').style.setProperty('--angle',(heading-atlas.bearing())+'deg');
+    if (heading!=null) {
+        vehicleAngle+=((heading-atlas.bearing()-vehicleAngle)%360+540)%360-180;
+        $('viewport').style.setProperty('--angle',vehicleAngle+'deg');
+    }
     function frame(now) {
         const f=jump ? 1 : Math.min(1,Math.max(0,(now-start)/800));
         markerPoint=f===1 ? point : from.map((x,i)=>x+(point[i]-x)*f);
@@ -899,6 +1015,18 @@ function guide({point,speed,accuracy}) {
     const parts=[banner];
     if (good && turn.after) parts.push(pair('then',element('span','','Sau đó'),icon(arrow(turn.after)),
         element('b','ellipsis',turn.after.title)));
+    if (good && motor && accuracy<=15) {
+        const hint=atlas.local.hint(turn,route.line);
+        if (hint) {
+            const badge=element('div','laneHint',(hint.total?'Tổng ':'')+hint.count+' làn');
+            if (hint.arrows.length) {
+                const strip=element('div','laneStrip');
+                for (const arrow of hint.arrows) strip.append(element('b','',arrow));
+                badge.append(strip);
+            }
+            parts.push(badge);
+        }
+    }
     let near=[];
     if (!weak && fresh && accuracy<=25) {
         if (route && good) near=Roads.ahead(route,turn,alerts,speed,accuracy,limit);
@@ -1029,6 +1157,7 @@ $('detail').onclick=()=>{
     for (const [id,glyph,title,info] of [
         ['numbers','pin','Số nhà','Phóng gần để xem số nhà đã có dữ liệu.'],
         ['places','coffee','Địa điểm','Chạm vào tên để chọn làm điểm đến.'],
+        ['lanes','lanes','Làn đường','Phóng gần rồi chạm đường để xem số làn và hướng rẽ có dữ liệu. Vạch chỉ để minh họa.'],
         ['paths','foot','Lối đi nhỏ','Tô nét đứt cho đường mòn, lối đi và đường dịch vụ.'],
         ['buildings','layers','Khối công trình','Dựng theo dữ liệu chiều cao sẵn có hoặc chiều cao ước tính.']
     ]) {

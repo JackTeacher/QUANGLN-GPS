@@ -3,6 +3,13 @@
 Các phiên bản được xếp từ mới đến cũ. Mã Android (`versionCode`) dùng để xác định thứ tự cập nhật khi cài APK.
 Bạn có thể đối chiếu các bản đã phát hành tại [GitHub Releases](https://github.com/JackTeacher/QUANGLN-GPS/releases).
 
+## 1.5.3 — Mã Android 17
+
+- Bổ sung 38 loại địa điểm thuộc bốn nhóm ăn uống, hoạt động, mua sắm và dịch vụ. Chọn **Danh mục** để xem các điểm gần tâm bản đồ, ghim hoặc vị trí mô phỏng theo khoảng cách thẳng.
+- Tra cứu trên thiết bị với 85.041 bản ghi địa điểm từ OpenStreetMap Việt Nam. Lọc theo loại, chạm biểu tượng để chọn và mở rộng bán kính tìm từ 5 lên 25 km.
+- Bổ sung sơ đồ làn cho 69.467 đoạn đường có thông tin số làn. Phóng gần rồi chạm đường để xem chi tiết. Khi đi ô tô hoặc xe máy, ứng dụng hiển thị thông tin làn nếu xác định được đoạn đường phù hợp. Vạch làn chỉ có tính minh họa.
+- Khi dẫn đường và xem thử, vị trí di chuyển có biểu tượng ô tô, xe máy, xe đạp hoặc người đi bộ theo lựa chọn. Hướng di chuyển cập nhật theo tuyến và vị trí.
+
 ## 1.5.2 — Mã Android 16
 
 - Vào **Giả lập GPS → Tìm vị trí mô phỏng** để tìm theo tên hoặc địa chỉ. Chọn kết quả để cập nhật ghim và tọa độ, kể cả khi đang mô phỏng. Địa chỉ nội suy có nhãn **Ước tính**.

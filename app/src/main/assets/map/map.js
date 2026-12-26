@@ -130,13 +130,15 @@ window.startMap = function (lat, lon, centerLat, centerLon, zoom, style, mode) {
         pick(marker.getLngLat());
     });
     map.on('click', event => {
-        if (dragging || pin.contains(event.originalEvent.target)) return;
+        if (dragging || event.originalEvent.target.closest('.poiMark') || pin.contains(event.originalEvent.target)) return;
         if (styleReady && !routeLine.length) {
             const road=traffic.pick(event.point);
             if (road) { window.showTrafficPoint(road); return; }
             const features=map.queryRenderedFeatures(event.point,{layers:[...groups.places,...groups.numbers]});
             const item=Relief.picked(features.find(f=>f.geometry.type==='Point'));
             if (item) { window.mapPicked(item.point,item); return; }
+            const lane=local.pick(event.lngLat.toArray());
+            if (lane) { window.mapPicked(lane.point,lane); window.laneDetails(lane); return; }
         }
         pick(event.lngLat);
     });
@@ -182,7 +184,7 @@ window.startMap = function (lat, lon, centerLat, centerLon, zoom, style, mode) {
     window.atlas = {
         traffic,
         follow(p,first) {
-            map.easeTo({center:p,zoom:16.5,offset:[0,Math.min(55,map.getContainer().clientHeight*.11)],
+            map.easeTo({center:p,zoom:17.25,offset:[0,Math.min(55,map.getContainer().clientHeight*.11)],
                 duration:first?0:800,easing:t=>t});
         },
         bearing:()=>map.getBearing(),
@@ -269,7 +271,9 @@ window.startMap = function (lat, lon, centerLat, centerLon, zoom, style, mode) {
     expand.onclick=()=>fullscreen(!document.body.classList.contains('immersive'));
     const scene=document.querySelector('#scene'), angle=document.querySelector('#angle');
     const orbit=document.querySelector('#orbit');
-    const options={...Relief.defaults};
+    const options={...Relief.defaults,lanes:true};
+    const local=localLayers(map,false,traffic,options);
+    window.atlas.local=local;
     try {
         const saved=JSON.parse(localStorage.getItem('mapDetail') || '{}');
         for (const key in options) if (typeof saved[key]==='boolean') options[key]=saved[key];
@@ -299,6 +303,7 @@ window.startMap = function (lat, lon, centerLat, centerLon, zoom, style, mode) {
         map.setSky(enhanced?Relief.sky(dark):null);
         if (!!map.getTerrain()!==terrain) map.setTerrain(terrain?{source:'elevation',exaggeration:1.25}:null);
         refreshTraffic();
+        local.update(true);
     }
     function stopOrbit() {
         if (!orbiting) return;
@@ -413,7 +418,7 @@ window.startMap = function (lat, lon, centerLat, centerLon, zoom, style, mode) {
             const zoom=frame(map.getCenter().toArray(),map.getZoom());
             if (!styleReady && zoom<map.getZoom()) map.setZoom(zoom);
             terrainFailed=false;
-            if (styleReady) traffic.set(false);
+            if (styleReady) { traffic.set(false); local.update(false); }
             if (styleReady && map.getTerrain()) map.setTerrain(null);
             styleReady = false;
             loading = false;

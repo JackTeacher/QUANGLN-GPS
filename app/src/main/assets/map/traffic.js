@@ -143,7 +143,7 @@ const Traffic=(()=>{
         return g.getImageData(0,0,72,72);
     }
     function controller(map,button) {
-        let data=null,loading=false,enabled=false,timer;
+        let reserved=[],data=null,loading=false,enabled=false,timer;
         const options={...defaults};
         try {
             const saved=JSON.parse(localStorage.getItem('roadLayers') || '{}');
@@ -154,6 +154,7 @@ const Traffic=(()=>{
             button.hidden=!on;
             clearTimeout(timer);
             if (!on) {
+                reserved=[];
                 if (map.getStyle() && map.getLayer('traffic-points')) map.setLayoutProperty('traffic-points','visibility','none');
                 return;
             }
@@ -172,10 +173,11 @@ const Traffic=(()=>{
             const center=map.getCenter().toArray(),view=map.getContainer();
             const bounds=view.getBoundingClientRect();
             const blocked=Array.from(document.querySelectorAll(
-                'header,#modes,#traffic,#scene,aside,#pin i,.maplibregl-ctrl-top-left button,.maplibregl-ctrl-attrib'))
+                'header,#modes,#traffic,#scene,#categoryFilter,aside,#pin i,.maplibregl-ctrl-top-left button,.maplibregl-ctrl-attrib'))
                 .map(el=>el.getBoundingClientRect()).filter(r=>r.width && r.height)
                 .map(r=>({left:r.left-bounds.left,right:r.right-bounds.left,top:r.top-bounds.top,bottom:r.bottom-bounds.top}));
             const items=visible(around(data,center,map.getZoom(),options),p=>map.project(p),view.clientWidth,view.clientHeight,blocked);
+            reserved=items;
             const features=items.map(({point,kind,value,rank})=>{
                 const image='road-'+keyFor(kind,value);
                 if (!map.hasImage(image)) map.addImage(image,icon(kind,value),{pixelRatio:2});
@@ -205,7 +207,7 @@ const Traffic=(()=>{
             try { localStorage.setItem('roadLayers',JSON.stringify(options)); } catch (_) {}
             refresh();
         }
-        return {set,pick,options,toggle,nearby:()=>data?nearest(data,map.getCenter().toArray(),options):[]};
+        return {set,pick,options,toggle,reserved:()=>reserved,nearby:()=>data?nearest(data,map.getCenter().toArray(),options):[]};
     }
     return {groups,kinds,defaults,controller,describe,around,visible,nearest,icon};
 })();

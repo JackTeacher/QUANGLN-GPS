@@ -8,6 +8,7 @@
 
 | Phiên bản | Mã Android | Trạng thái |
 | --- | --- | --- |
+| 1.5.3 | 17 | Danh mục địa điểm Việt Nam, sơ đồ làn và biểu tượng phương tiện |
 | 1.5.2 | 16 | Tìm vị trí mô phỏng, lớp giao thông 4D/5D, nền tối và logo LNQ |
 | 1.5.1 | 15 | Mô phỏng vị trí trong ứng dụng bằng ghim và cảm biến |
 | [1.5.0](https://github.com/JackTeacher/QUANGLN-GPS/releases/tag/v1.5.0) | 14 | Bản đồ chi tiết, địa hình 4D và góc nhìn 5D |
@@ -21,6 +22,16 @@
 | [1.0.0](https://github.com/JackTeacher/QUANGLN-GPS/releases/tag/v1.0.0) | 6 | Bản OTA đầu tiên trên GitHub |
 
 Nhánh `main` có thể có tính năng mới hơn APK công khai. Các bản trước 1.0.2 chưa có lịch sử mã nguồn trong kho này.
+
+## Địa điểm và làn đường từ bản 1.5.3
+
+Mở **Danh mục** ở 2D/3D hoặc chạm biểu tượng ô vuông bên cạnh nút cài đặt ở 4D/5D và trên màn hình thấp. Chọn loại địa điểm trong bốn nhóm. Có thể tìm quanh tâm bản đồ, ghim hoặc vị trí mô phỏng. Danh sách hiển thị tối đa 40 điểm gần nhất trong 5 km, có thể mở rộng đến 25 km. **Xem trên bản đồ** bật bộ lọc. Chạm dấu × trên tên bộ lọc để hiện lại các loại khác. Phóng gần để xem thêm biểu tượng.
+
+Danh mục có 38 loại riêng biệt. Thư viện nằm trong hai nhóm. Nhạc sống có một điểm được gắn thẻ trong bản trích xuất và 11 gợi ý theo tên được ghi chú riêng. Giao tận nơi và mua mang đi dựa trên thông tin đã gắn thẻ. Nên kiểm tra với cửa hàng. Điểm đại diện khuôn viên có thể cách xa cổng vào.
+
+Mở **Chi tiết bản đồ → Làn đường**. Ở mức phóng 16 trở lên trên bản đồ MapLibre, ứng dụng vẽ sơ đồ làn tại đoạn có thông tin. Chạm đoạn đường để xem số làn, phân chia hai chiều và hướng rẽ nếu có. Mỗi nhóm mũi tên được đọc từ trái sang phải theo chiều di chuyển. Vạch và bề rộng là minh họa theo tim đường. Trình xem 2D dự phòng chỉ tô đoạn đường và cho xem thông tin khi chạm.
+
+Trong **Chỉ đường → Các bước → Xem thử dẫn đường** hoặc khi dẫn đường thật, biểu tượng thay đổi theo ô tô, xe máy, xe đạp hoặc đi bộ. Xe buýt tiếp tục mở Google Maps. Với ô tô và xe máy, khi tuyến khớp với một đoạn có dữ liệu, nhãn **Tổng** cho biết tổng số làn nếu chưa rõ số làn theo chiều đi. Ứng dụng không xác định bạn đang ở làn nào. Dữ liệu đường có thể thiếu hoặc cũ. Hãy ưu tiên biển báo và vạch kẻ tại chỗ.
 
 ## Khám phá bản đồ từ bản 1.5.0
 
@@ -114,7 +125,7 @@ Khóa ký nằm trên máy tác giả. APK tự biên dịch với khóa khác s
 
 ## Dữ liệu và thư viện
 
-Khi cần gợi ý trực tuyến, ứng dụng gửi từ khóa và mốc tìm kiếm làm tròn tới 0,001 độ đến Photon. [OSRM](https://routing.openstreetmap.de/) hoặc [Valhalla](https://valhalla.openstreetmap.de/) nhận hai đầu tuyến khi tính đường. Google Maps nhận hai đầu tuyến cho xe buýt, tọa độ đích khi mở lớp giao thông hoặc từ khóa khi bấm đối chiếu. [Overpass](https://overpass-api.de/) nhận tọa độ vùng cần tra cứu khi tìm quanh ghim hoặc bật cảnh báo. Khi theo dõi, vùng cảnh báo được tải lại sau khi di chuyển khoảng 650 m hoặc sau 3 phút. Các dịch vụ công cộng có thể giới hạn số lần truy vấn. Danh sách địa điểm đã lưu và lịch sử tìm kiếm nằm trên thiết bị.
+Khi cần gợi ý trực tuyến, ứng dụng gửi từ khóa và mốc tìm kiếm làm tròn tới 0,001 độ đến Photon. [OSRM](https://routing.openstreetmap.de/) hoặc [Valhalla](https://valhalla.openstreetmap.de/) nhận hai đầu tuyến khi tính đường. Google Maps nhận hai đầu tuyến cho xe buýt, tọa độ đích khi mở lớp giao thông hoặc từ khóa khi bấm đối chiếu. [Overpass](https://overpass-api.de/) nhận tọa độ vùng cần tra cứu khi bật cảnh báo. Danh mục địa điểm và lớp làn đọc dữ liệu đi kèm APK. Khi theo dõi, vùng cảnh báo được tải lại sau khi di chuyển khoảng 650 m hoặc sau 3 phút. Các dịch vụ công cộng có thể giới hạn số lần truy vấn. Danh sách địa điểm đã lưu và lịch sử tìm kiếm nằm trên thiết bị.
 
 Ứng dụng cần mạng để tải nền bản đồ, tính tuyến và tìm địa điểm ngoài dữ liệu đã lưu. Tìm kiếm dùng [Photon](https://photon.komoot.io/). Bản đồ dùng [OpenFreeMap](https://openfreemap.org/), [OpenStreetMap](https://www.openstreetmap.org/copyright), [OpenTopoMap](https://opentopomap.org/about), [Sentinel-2 cloudless của EOX](https://cloudless.eox.at/) và [dữ liệu độ cao Mapzen](https://github.com/tilezen/joerd/blob/master/docs/attribution.md).
 
@@ -127,5 +138,7 @@ Ba tệp `houses.json`, `places.json`, `signs.json` trong [assets/map](app/src/m
 Tệp [towers.json](app/src/main/assets/map/towers.json) là dữ liệu phái sinh từ cùng bản trích xuất Geofabrik, © OpenStreetMap contributors, [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Có 2.437 bản ghi công trình hoặc phần công trình có tên trong tệp Việt Nam, lọc theo chiều cao từ 24 m hoặc ít nhất 8 tầng. Mỗi dòng lưu tên, kinh độ và vĩ độ nhân một triệu, chiều cao tính bằng mét và số tầng. Giá trị 0 biểu thị thiếu số liệu. Tên [Landmark 81](https://vincom.com.vn/vincom-center-landmark-81/gioi-thieu) được bổ sung cho bản ghi Vincom Center tương ứng. Khi căn khung hình, ứng dụng ước tính 3 m mỗi tầng nếu thiếu chiều cao.
 
 Tệp [traffic.json](app/src/main/assets/map/traffic.json) là dữ liệu phái sinh từ [Geofabrik Việt Nam](https://download.geofabrik.de/asia/vietnam.html) ngày 25/12/2026, © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Tệp có 141.266 bản ghi, gồm 11.279 điểm đèn tín hiệu, 47 camera tốc độ và 18 camera giao thông. Mỗi ô rộng 0,05 độ lưu loại, kinh độ và vĩ độ nhân một triệu cùng thông tin bổ sung nếu có. Dữ liệu lớp giao thông được đọc từ APK khi mở 4D hoặc 5D.
+
+Thư mục [vn](app/src/main/assets/map/vn) là cơ sở dữ liệu phái sinh từ [Geofabrik Việt Nam](https://download.geofabrik.de/asia/vietnam.html) ngày 25/12/2026, © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Tệp bắt đầu bằng `p` chứa 85.041 bản ghi địa điểm. Tệp bắt đầu bằng `r` chứa 96.280 phần hình học từ 69.467 đoạn đường OSM có dữ liệu làn. Một đường có thể gồm nhiều đoạn. Các tệp chia theo ô 0,5 độ và lập chỉ mục theo ô 0,02 độ. Tọa độ lưu bằng phần triệu độ, các đỉnh tiếp theo lưu chênh lệch so với đỉnh trước. Xem [số làn](https://wiki.openstreetmap.org/wiki/Key:lanes) và [hướng rẽ từng làn](https://wiki.openstreetmap.org/wiki/Key:turn:lanes). Chạy `python tools/build_vietnam.py vietnam-latest.osm.pbf` để tạo lại và `node tests/vietnam.test.js` để kiểm tra.
 
 Để tạo lại dữ liệu với Python và gói `osmium==4.4.0`, tải tệp Vietnam OSM PBF từ Geofabrik rồi chạy `python tools/build_city.py vietnam-latest.osm.pbf`, `python tools/build_towers.py vietnam-latest.osm.pbf` và `python tools/build_traffic.py vietnam-latest.osm.pbf`. Kiểm tra bằng `node tests/city.test.js`, `node tests/roads.test.js`, `node tests/trips.test.js`, `node tests/relief.test.js`, `node tests/speed.test.js` và `node tests/traffic.test.js`. Khi dùng bản dữ liệu mới, cần kiểm tra lại các địa chỉ mẫu và cập nhật ngày trích xuất trong phần giới thiệu.

@@ -13,8 +13,13 @@ assert.equal(fromFloors.height,120);
 assert.ok(!fromFloors.address.includes('120'));
 for (const name of ['liberty','dark','bright','positron','osm','satellite','topo']) {
     const style={sources:{openmaptiles:{}},layers:[{id:'building',type:'fill',maxzoom:14,'source-layer':'building'}]};
+    if (name==='dark') style.layers.push({id:'water_name',type:'symbol','source-layer':'water_name'});
+    style.layers.push({id:'road',type:'line','source-layer':'transportation'});
     if (name==='liberty') style.layers.push({id:'poi',type:'symbol','source-layer':'poi'});
     const groups=R.detailLayers(style,name,['get','name']);
+    const order=style.layers.map(layer=>layer.id);
+    assert.ok(order.indexOf('building-shadow')>order.indexOf('road'));
+    assert.ok(order.indexOf('building-shadow')<order.indexOf(groups.places[0]));
     assert.equal(groups.places.length,1);
     R.addTowers(style,groups,[landmark],name==='dark');
     assert.equal(groups.places.length,2);
