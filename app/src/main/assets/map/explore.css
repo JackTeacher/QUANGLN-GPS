@@ -270,3 +270,33 @@ form button { width:48px; color:white; background:var(--pine); }
 @media (min-height:461px) {
     .navigating #summary { padding:12px 16px 15px; }
 }
+#modes #detail { border-left:1px solid var(--border); border-radius:0 18px 18px 0; margin-left:3px; }
+#modes svg { width:18px; }
+#scene {
+    position:absolute; bottom:53px; left:14px; display:flex; padding:3px;
+    border-radius:24px; background:var(--surface,white); box-shadow:var(--shadow);
+}
+#scene button { min-height:37px; font-size:13px; font-weight:600; gap:5px; padding:0 11px; border-radius:20px; color:var(--pine); }
+#scene svg { width:18px; height:18px; }
+#scene #angle { background:var(--soft); }
+#scene #orbit[aria-pressed=true] { background:var(--pine); color:var(--surface,white); }
+#viewport.routing #scene, #viewport.live #scene { display:none; }
+#panel .line[aria-pressed=false] em { background:var(--border); color:var(--gray); }
+@media (max-height:540px) { #scene { bottom:38px; } }
+@media (max-width:330px) { #scene button { padding:0 7px; } }
+@media (max-height:395px) { #scene { left:10px; bottom:27px; } #scene button { min-height:32px; } }
+#viewport.scenic:not(.routing) #categories, #viewport.routing #expand, #viewport.live #expand { display:none; }
+#viewport.scenic:not(.routing) #modes { top:74px; }
+#viewport.scenic .maplibregl-ctrl-top-left { top:115px; }
+.immersive #sheet, .immersive header { display:none; }
+.immersive #viewport.scenic:not(.routing) #modes { top:14px; }
+.immersive #viewport.scenic .maplibregl-ctrl-top-left { top:62px; }
+.immersive .maplibregl-ctrl-bottom-right { bottom:0; }
+.immersive #expand { background:var(--pine); color:var(--surface,white); }
+.immersive #pin i { transform:translateY(6px) scale(.7) rotate(45deg); }
+#message { z-index:4; }
+#viewport.scenic:not(.routing) #message, #viewport.scenic:not(.routing) #toast { bottom:103px; }
+@media (max-height:500px) {
+    #viewport.scenic aside { gap:3px; }
+    #viewport.scenic aside button { width:37px; min-height:37px; }
+}

@@ -5,6 +5,11 @@ const $ = id => document.getElementById(id);
 window.systemTheme=dark=>document.documentElement.classList.toggle('night',dark);
 window.systemTheme(window.matchMedia('(prefers-color-scheme: dark)').matches);
 const paths = {
+    expand:'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6',
+    shrink:'M3 9h6V3m6 0v6h6m0 6h-6v6m-6 0v-6H3',
+    sliders:'M3 6h4m4 0h10M3 18h10m4 0h4M7 4h4v4H7zM13 16h4v4h-4z',
+    mountain:'M2 19 9 5l5 10 3-6 5 10zM6 11l3 1 2-2',
+    orbit:'M6 8C-2 10 1 18 12 18s14-8 6-10M9 15l3 3-3 3M12 3v9m-4-6 4-3 4 3',
     straight:'M12 21V3m-7 7 7-7 7 7',
     left:'M18 21v-8q0-5-5-5H4m6-6L4 8l6 6',
     right:'M6 21v-8q0-5 5-5h9m-6-6 6 6-6 6',
@@ -259,8 +264,8 @@ function results(items,from,glyph) {
 }
 let searchSession=null, citySearch, signs;
 const asset=name=>fetch(name+'.json').then(r=>r.json());
-const cityReady=Promise.all([asset('houses'),asset('places')]).then(([houses,places])=>{
-    citySearch=City.index(houses,places);
+const cityReady=Promise.all([asset('houses'),asset('places'),towerData]).then(([houses,places,towers])=>{
+    citySearch=City.index(houses,places.concat(towers.map(t=>[t.name,Math.round(t.point[0]*1e6),Math.round(t.point[1]*1e6),t.address])));
 }).catch(()=>{ /* Photon can still supply online suggestions. */ });
 const searchCache=new Map();
 function search(from=false) {
@@ -894,10 +899,11 @@ function fines() {
     note('QUANGLN GPS không thu thập biển số hoặc tự gửi thông báo vi phạm.');
     panel.append(row('ticket','Tra cứu trên trang Cục CSGT','csgt.bocongan.gov.vn',()=>{close(); PointPicker.action('fines');}));
 }
-window.mapPicked = p => {
-    if (picking) { atlas.pin(selected.point); plan(place(p)); }
+window.mapNotice=toast;
+window.mapPicked = (p,item=place(p)) => {
+    if (picking) { atlas.pin(selected.point); plan(item); }
     else if (tracking || route) { atlas.pin(selected.point); toast('Kết thúc dẫn đường để đổi ghim.'); }
-    else select(place(p),false,false);
+    else select(item,false,false);
 };
 window.nativePoint = (lat,lon) => select(place([lon,lat]),true,false);
 window.mockChanged = active => {
@@ -919,6 +925,29 @@ window.initExplore = (lat,lon,active) => {
     render();
 };
 $('search').onclick=()=>search(picking);
+window.fullscreenLabel=on=>{
+    $('expand').setAttribute('aria-pressed',String(on));
+    $('expand').setAttribute('aria-label',on?'Thu nhỏ':'Toàn màn hình');
+    $('expand').replaceChildren(icon(on?'shrink':'expand'));
+};
+$('detail').onclick=()=>{
+    dialog('Chi tiết bản đồ');
+    for (const [id,glyph,title,info] of [
+        ['numbers','pin','Số nhà','Phóng gần để xem số nhà đã có dữ liệu.'],
+        ['places','coffee','Địa điểm','Chạm vào tên để chọn làm điểm đến.'],
+        ['paths','foot','Lối đi nhỏ','Tô nét đứt cho đường mòn, lối đi và đường dịch vụ.'],
+        ['buildings','layers','Khối công trình','Dựng theo dữ liệu chiều cao sẵn có hoặc chiều cao ước tính.']
+    ]) {
+        const update=()=>{
+            choice.setAttribute('aria-pressed',String(atlas.detail[id]));
+            choice.querySelector('em').textContent=atlas.detail[id]?'Bật':'Tắt';
+        };
+        const choice=row(glyph,title,info,()=>{ atlas.toggleDetail(id); update(); },'Bật');
+        update();
+        panel.append(choice);
+    }
+    note('4D hiển thị địa hình nổi. 5D thêm góc nhìn thấp và xoay quanh ghim. Bóng đổ và mặt tiền là mô phỏng. Các lớp nền có thể có sẵn nhãn riêng.');
+};
 $('layers').onclick=()=>PointPicker.action('layers');
 $('gear').onclick=()=>PointPicker.action('settings');
 $('update').onclick=()=>PointPicker.action('update');
@@ -938,6 +967,7 @@ $('shade').onclick=e=>{ if (e.target===$('shade')) close(); };
 window.exploreBack = () => {
     if (searchSession && searchSession.from) planner();
     else if (!$('shade').hidden) close();
+    else if (document.body.classList.contains('immersive')) $('expand').click();
     else if (tracking || pendingFix) { stopAndRender(); $('toast').hidden=true; }
     else if (screen!=='map' || picking) $('home').click();
     else return false;

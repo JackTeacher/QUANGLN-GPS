@@ -11,6 +11,7 @@
     <script defer src="vendor/olms.js"></script>
     <script defer src="vendor/maplibre-gl.js"></script>
     <script defer src="flat.js"></script>
+    <script defer src="relief.js"></script>
     <script defer src="map.js"></script>
     <script defer src="roads.js"></script>
     <script defer src="trips.js"></script>
@@ -29,12 +30,20 @@
         <div id="categories"><button id="update" hidden></button></div>
     </header>
     <div id="modes" role="group" aria-label="Góc nhìn bản đồ">
-        <button id="flat" aria-pressed="true">2D</button>
-        <button id="perspective" aria-pressed="false">3D</button>
+        <button id="flat" data-view="2" aria-pressed="true">2D</button>
+        <button id="perspective" data-view="3" aria-pressed="false">3D</button>
+        <button data-view="4" aria-label="4D · Địa hình" aria-pressed="false">4D</button>
+        <button data-view="5" aria-label="5D · Phối cảnh" aria-pressed="false">5D</button>
+        <button id="detail" aria-label="Chi tiết bản đồ" data-icon="sliders"></button>
+    </div>
+    <div id="scene" hidden>
+        <button id="angle"><span data-icon="mountain"></span><span>Toàn cảnh</span></button>
+        <button id="orbit" aria-pressed="false"><span data-icon="orbit"></span><span>Xoay 360°</span></button>
     </div>
     <div id="pin" role="img" aria-label="Ghim vị trí đã chọn"><i></i></div>
     <div id="message" role="status"><span>Đang tải bản đồ…</span> <button hidden>Thử lại</button></div>
     <aside>
+        <button id="expand" hidden aria-label="Toàn màn hình" aria-pressed="false" data-icon="expand"></button>
         <button id="layers" aria-label="Chọn bản đồ nền" data-icon="layers"></button>
         <button id="sound" hidden aria-label="Báo âm"></button>
         <button id="locate" aria-label="Vị trí của tôi" data-icon="locate"></button>

@@ -8,6 +8,7 @@
 
 | Phiên bản | Mã Android | Trạng thái |
 | --- | --- | --- |
+| 1.5.0 | 14 | Bản đồ chi tiết, địa hình 4D và góc nhìn 5D |
 | 1.4.0 | 13 | Giọng Việt, cảnh báo vượt tốc độ và giao diện sáng tối |
 | 1.3.0 | 12 | Dữ liệu nội thành TP.HCM, dẫn đường và cảnh báo |
 | 1.2.0 | 11 | Tìm theo khoảng cách và chọn phương tiện |
@@ -18,6 +19,19 @@
 | [1.0.0](https://github.com/JackTeacher/QUANGLN-GPS/releases/tag/v1.0.0) | 6 | Bản OTA đầu tiên trên GitHub |
 
 Nhánh `main` có thể có tính năng mới hơn APK công khai. Các bản trước 1.0.2 chưa có lịch sử mã nguồn trong kho này.
+
+## Khám phá bản đồ từ bản 1.5.0
+
+Bốn nút góc nhìn nằm dưới ô tìm kiếm. Chạm biểu tượng thanh trượt bên cạnh để bật hoặc tắt lớp số nhà, địa điểm, lối đi nhỏ và khối công trình. Phóng gần đến mức 17 để xem số nhà khi có dữ liệu. Chạm trực tiếp nhãn địa điểm hoặc số nhà để chọn. Một số nền ảnh có sẵn chữ và ký hiệu riêng.
+
+| Chế độ | Cách dùng |
+| --- | --- |
+| 2D | Xem mặt bằng và tên đường. |
+| 3D | Nghiêng bản đồ để xem khối nhà. Nền địa hình có thêm độ cao. |
+| 4D | Tìm Fansipan rồi chọn **Toàn cảnh** để xem dãy núi. Chọn **Cận cảnh** để quay lại ghim. |
+| 5D | Tìm Landmark 81 và bấm nút toàn màn hình. Chọn **Xoay 360°** để xem từ nhiều hướng. Chạm bản đồ hoặc **Dừng xoay** để dừng. |
+
+4D và 5D là hai góc nhìn do ứng dụng đặt tên. Cả hai dùng lưới độ cao [Mapzen](https://registry.opendata.aws/terrain-tiles/) với hệ số chiều đứng 1,25. Ứng dụng dùng dữ liệu hình khối của [OpenFreeMap](https://openfreemap.org/). Chiều cao mô hình có thể là ước tính. Màu, cửa sổ và bóng được mô phỏng, không phải ảnh chụp. Ở nơi thiếu dữ liệu, công trình có thể không hiện. Khi xem tuyến, ứng dụng ẩn bớt chi tiết và tắt địa hình nổi. Nếu máy thiếu WebGL 2, ứng dụng dùng bản đồ 2D dự phòng.
 
 ## Dẫn đường từ bản 1.4.0
 
@@ -74,7 +88,7 @@ Mục **Giả lập GPS** giữ hai chế độ trước đây. Hãy dừng gi�
 3. Chọn **Cố định** để giữ nguyên tọa độ hoặc **Theo bước chân** để mô phỏng di chuyển dựa trên cảm biến, hướng điện thoại và độ dài bước đã đặt.
 4. Nhấn **Bắt đầu phát**. Kiểm tra cập nhật tại **Thiết lập → Kiểm tra cập nhật**.
 
-Từ mã nguồn 1.0.2, nút lớp bản đồ cho phép chọn 7 kiểu nền. Dùng nút **2D** hoặc **3D** ở góc phải bản đồ. Chế độ 3D cần WebGL 2. Độ chi tiết của công trình tùy khu vực. Ảnh vệ tinh Sentinel-2 là ảnh lưu trữ năm 2016.
+Nút lớp bản đồ cho phép chọn 7 kiểu nền hoặc chế độ tự động theo giao diện hệ thống. Ảnh vệ tinh Sentinel-2 là ảnh lưu trữ năm 2016.
 
 ## Biên dịch từ mã nguồn
 
@@ -100,4 +114,6 @@ Các tệp giấy phép của MapLibre GL JS, OpenLayers và ol-mapbox-style n�
 
 Ba tệp `houses.json`, `places.json`, `signs.json` trong [assets/map](app/src/main/assets/map) là cơ sở dữ liệu phái sinh từ [Geofabrik Việt Nam](https://download.geofabrik.de/asia/vietnam.html), bản ngày 25/12/2026. © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), phát hành theo [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Vùng trích xuất từ 106,51 đến 106,86 độ Đông và 10,64 đến 10,89 độ Bắc, bao gồm nội thành TP.HCM và một phần vùng lân cận. Số liệu là số bản ghi, có thể trùng hoặc thiếu địa điểm. Tọa độ lưu theo thứ tự kinh độ, vĩ độ nhân một triệu. Dấu `~` trước số biểu thị đầu hẻm.
 
-Để tạo lại dữ liệu với Python và gói `osmium==4.4.0`, tải tệp Vietnam OSM PBF từ Geofabrik rồi chạy `python tools/build_city.py vietnam-latest.osm.pbf`. Kiểm tra bằng `node tests/city.test.js`, `node tests/roads.test.js`, `node tests/trips.test.js` và `node tests/speed.test.js`. Khi dùng bản dữ liệu mới, cần kiểm tra lại các địa chỉ mẫu và cập nhật ngày trích xuất trong phần giới thiệu.
+Tệp [towers.json](app/src/main/assets/map/towers.json) là dữ liệu phái sinh từ cùng bản trích xuất Geofabrik, © OpenStreetMap contributors, [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Có 2.437 bản ghi công trình hoặc phần công trình có tên trong tệp Việt Nam, lọc theo chiều cao từ 24 m hoặc ít nhất 8 tầng. Mỗi dòng lưu tên, kinh độ và vĩ độ nhân một triệu, chiều cao tính bằng mét và số tầng. Giá trị 0 biểu thị thiếu số liệu. Tên [Landmark 81](https://vincom.com.vn/vincom-center-landmark-81/gioi-thieu) được bổ sung cho bản ghi Vincom Center tương ứng. Khi căn khung hình, ứng dụng ước tính 3 m mỗi tầng nếu thiếu chiều cao.
+
+Để tạo lại dữ liệu với Python và gói `osmium==4.4.0`, tải tệp Vietnam OSM PBF từ Geofabrik rồi chạy `python tools/build_city.py vietnam-latest.osm.pbf` và `python tools/build_towers.py vietnam-latest.osm.pbf`. Kiểm tra bằng `node tests/city.test.js`, `node tests/roads.test.js`, `node tests/trips.test.js`, `node tests/relief.test.js` và `node tests/speed.test.js`. Khi dùng bản dữ liệu mới, cần kiểm tra lại các địa chỉ mẫu và cập nhật ngày trích xuất trong phần giới thiệu.

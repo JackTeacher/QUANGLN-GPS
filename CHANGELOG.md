@@ -3,6 +3,18 @@
 Các phiên bản được xếp từ mới đến cũ. Mã Android (`versionCode`) dùng để xác định thứ tự cập nhật khi cài APK.
 Bạn có thể đối chiếu các bản đã phát hành tại [GitHub Releases](https://github.com/JackTeacher/QUANGLN-GPS/releases).
 
+## 1.5.0 — Mã Android 14
+
+### Khám phá địa hình và công trình
+
+- **4D** kết hợp địa hình Mapzen, bóng địa hình, ánh sáng và khối công trình. Chọn **Toàn cảnh** để nhìn các sườn núi hoặc **Cận cảnh** để trở về khu vực quanh ghim.
+- **5D** thêm góc nhìn thấp, mái và mặt tiền mô phỏng cho nhà cao từ 12 m theo mô hình. Nút **Xoay 360°** xoay một vòng quanh ghim. Chạm để dừng.
+- Có thể mở toàn màn hình, ghi nhớ chế độ xem và tự lùi camera gần các cao ốc trong dữ liệu trên máy. Khi xem tuyến, ứng dụng giảm hiệu ứng để dễ đọc đường.
+- Bổ sung 2.437 bản ghi cao ốc có tên ở Việt Nam vào tìm kiếm và bản đồ. Chiều cao hoặc số tầng được hiển thị khi có trong dữ liệu. Có thể tìm **Landmark 81**.
+- Thêm tùy chọn số nhà, địa điểm, lối đi nhỏ và khối công trình. Chạm nhãn địa điểm hoặc số nhà để đặt ghim. Sửa lỗi mất mặt bằng nhà khi phóng gần trên nền Liberty 2D.
+
+4D và 5D là tên chế độ trong QUANGLN GPS. Mô hình phụ thuộc dữ liệu OpenStreetMap, địa hình được phóng đại theo chiều đứng 1,25 lần. Bóng, cửa sổ và màu vật liệu mang tính minh họa. Các chế độ phối cảnh cần WebGL 2. Không cần nhập khóa API.
+
 ## 1.4.0 — Mã Android 13
 
 ### Dẫn đường và giao diện

@@ -4,7 +4,8 @@ const pin = document.querySelector('#pin');
 const message = document.querySelector('#message');
 const retry = message.querySelector('button');
 const flat = document.querySelector('#flat');
-const perspective = document.querySelector('#perspective');
+const towerData=fetch('towers.json').then(res=>res.json()).then(rows=>rows.map(Relief.tower)).catch(()=>[]);
+const modes = document.querySelectorAll('[data-view]');
 const mercatorLimit = 85.05112878;
 const styleRoot = 'https://tiles.openfreemap.org/styles/';
 const osm = '<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a>';
@@ -81,43 +82,27 @@ async function baseStyle(name) {
                 'text-size': 12, 'text-font': ['Noto Sans Regular'], 'text-pitch-alignment': 'viewport'},
             paint: {'text-color': '#ffffff', 'text-halo-color': '#263531', 'text-halo-width': 1.3}
         });
-    } else if (name === 'topo') {
-        style.sources.elevation = {type: 'raster-dem', encoding: 'terrarium', tileSize: 256, maxzoom: 14,
-            tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],
-            attribution: '<a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">Mapzen</a>'};
     }
     return style;
 }
 
-function addBuildings(style, name, enabled) {
-    const labels = style.layers.findIndex(layer => layer.type === 'symbol' &&
-        ['transportation_name', 'place', 'poi'].includes(layer['source-layer']));
-    style.layers.splice(labels < 0 ? style.layers.length : labels, 0, {
-        id: 'buildings-3d', type: 'fill-extrusion', source: 'openmaptiles', 'source-layer': 'building',
-        minzoom: 13.5, filter: ['!', ['has', 'hide_3d']],
-        layout: {visibility: enabled ? 'visible' : 'none'},
-        paint: {
-            'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 6],
-            'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0],
-            'fill-extrusion-color': name === 'dark' ? '#304956' : '#e1d5c2',
-            'fill-extrusion-opacity': 0.86
-        }
-    });
-}
-
-window.startMap = function (lat, lon, centerLat, centerLon, zoom, style, threeD) {
+window.startMap = function (lat, lon, centerLat, centerLon, zoom, style, mode) {
+    if (!Relief.views[mode]) mode=2;
     let map;
     try {
         // Android and OpenLayers use 256 px tiles. MapLibre's camera uses 512 px.
         map = new maplibregl.Map({container: 'map', center: [centerLon, centerLat], zoom: zoom - 1,
-            minZoom: 1, maxZoom: 19, attributionControl: false, renderWorldCopies: false,
+            minZoom: 1, maxZoom: 20, attributionControl: false, renderWorldCopies: false,
             pixelRatio: Math.min(2, window.devicePixelRatio),
             locale: {'NavigationControl.ZoomIn': 'Phóng to', 'NavigationControl.ZoomOut': 'Thu nhỏ',
                 'NavigationControl.ResetBearing': 'Hướng Bắc'}});
     } catch (error) {
         document.querySelector('#map').replaceChildren();
-        perspective.setAttribute('aria-disabled', 'true');
-        perspective.onclick = () => showMessage('Chế độ 3D cần WebGL 2. Hãy cập nhật Android System WebView.', false);
+        document.querySelector('#detail').hidden=true;
+        for (const b of modes) if (b!==flat) {
+            b.setAttribute('aria-disabled','true');
+            b.onclick=()=>showMessage(b.textContent+' cần WebGL 2. Hãy cập nhật Android System WebView.',false);
+        }
         flat.onclick = () => showMessage('', false);
         startFlatMap(lat, lon, centerLat, centerLon, zoom, style);
         return;
@@ -139,7 +124,13 @@ window.startMap = function (lat, lon, centerLat, centerLon, zoom, style, threeD)
         pick(marker.getLngLat());
     });
     map.on('click', event => {
-        if (!dragging && !pin.contains(event.originalEvent.target)) pick(event.lngLat);
+        if (dragging || pin.contains(event.originalEvent.target)) return;
+        if (styleReady && !routeLine.length) {
+            const features=map.queryRenderedFeatures(event.point,{layers:[...groups.places,...groups.numbers]});
+            const item=Relief.picked(features.find(f=>f.geometry.type==='Point'));
+            if (item) { window.mapPicked(item.point,item); return; }
+        }
+        pick(event.lngLat);
     });
     map.on('moveend', () => {
         const center = map.getCenter().wrap();
@@ -150,6 +141,7 @@ window.startMap = function (lat, lon, centerLat, centerLon, zoom, style, threeD)
         map.jumpTo({center: [x, y], zoom: level === undefined ? map.getZoom() : level - 1});
     };
     window.trackPoint = (y, x) => {
+        stopOrbit();
         if (dragging) return;
         marker.setLngLat([x, y]);
         const p = map.project([x, y]);
@@ -220,14 +212,30 @@ window.startMap = function (lat, lon, centerLat, centerLon, zoom, style, threeD)
                 return cache.get(key);
             };
         },
-        focus:(p, level) => map.jumpTo({center:p, zoom:level || map.getZoom()}),
+        focus(p,level) {
+            stopOrbit();
+            const view={center:p};
+            if (level && mode>=4 && !routeLine.length) {
+                if (overview) view.pitch=Relief.views[mode].pitch;
+                setOverview(false);
+                level=frame(p,mode===5?17.4:16.6);
+            }
+            map.jumpTo({...view,zoom:level || map.getZoom()});
+        },
         user(p) {
             if (me && !p) { me.remove(); me = null; }
             if (p) { if (me) me.setLngLat(p); else me = badge({point:p, type:'here'}); }
         },
         badges(items) { badges.forEach(m => m.remove()); badges = items.map(badge); },
         route(line, fit) {
+            const changed=!!line.length!==!!routeLine.length;
             routeLine = line;
+            if (changed) {
+                stopOrbit();
+                if (line.length && document.body.classList.contains('immersive')) fullscreen(false);
+                updateLayers();
+                if (mode>=4) map.jumpTo({pitch:line.length?40:Relief.views[mode].pitch});
+            }
             drawRoute();
             if (line.length && fit) {
                 const bounds = new maplibregl.LngLatBounds();
@@ -237,19 +245,93 @@ window.startMap = function (lat, lon, centerLat, centerLon, zoom, style, threeD)
             }
         }
     };
-    function updateLayers() {
-        styleReady = true;
-        drawRoute();
-        if (!map.getLayer('buildings-3d')) return;
-        map.setLayoutProperty('buildings-3d', 'visibility', threeD ? 'visible' : 'none');
-        if (map.getSource('elevation')) map.setTerrain(threeD ? {source: 'elevation', exaggeration: 1.4} : null);
+    let groups, terrainFailed=false, overview=false, orbiting=false;
+    let towers=[];
+    function frame(point, zoom) {
+        return mode>=4 && options.buildings && !routeLine.length ?
+            Relief.frame(point,zoom,map.getContainer().clientHeight,towers) : zoom;
     }
-    function setView(enabled) {
-        threeD = enabled;
-        flat.setAttribute('aria-pressed', String(!enabled));
-        perspective.setAttribute('aria-pressed', String(enabled));
-        map.setMaxPitch(enabled ? 65 : 0);
-        if (enabled) {
+    const expand=document.querySelector('#expand');
+    function fullscreen(on) {
+        document.body.classList.toggle('immersive',on);
+        window.fullscreenLabel(on);
+        map.resize();
+    }
+    expand.onclick=()=>fullscreen(!document.body.classList.contains('immersive'));
+    const scene=document.querySelector('#scene'), angle=document.querySelector('#angle');
+    const orbit=document.querySelector('#orbit');
+    const options={...Relief.defaults};
+    try {
+        const saved=JSON.parse(localStorage.getItem('mapDetail') || '{}');
+        for (const key in options) if (typeof saved[key]==='boolean') options[key]=saved[key];
+    } catch (_) { /* Use the default layers when storage is unavailable. */ }
+    window.atlas.detail=options;
+    window.atlas.toggleDetail=key=>{
+        options[key]=!options[key];
+        try { localStorage.setItem('mapDetail',JSON.stringify(options)); } catch (_) {}
+        updateLayers();
+    };
+    function updateLayers() {
+        if (!styleReady) return;
+        const terrain=!terrainFailed && !routeLine.length && (mode>=4 || (mode===3 && currentStyle==='topo'));
+        const visible=Relief.visibility(mode,options,routeLine.length>0,terrain);
+        for (const [key,ids] of Object.entries(groups)) for (const id of ids) {
+            const visibility=visible[key]?'visible':'none';
+            if (map.getLayoutProperty(id,'visibility')!==visibility) map.setLayoutProperty(id,'visibility',visibility);
+        }
+        const dark=currentStyle==='dark', enhanced=mode>=4 && !routeLine.length;
+        map.setLight({anchor:'map',position:[1.3,215,48],color:dark?'#cee4ff':'#fff3dc',intensity:enhanced?0.51:0.36});
+        map.setSky(enhanced?Relief.sky(dark):null);
+        if (!!map.getTerrain()!==terrain) map.setTerrain(terrain?{source:'elevation',exaggeration:1.25}:null);
+    }
+    function stopOrbit() {
+        if (!orbiting) return;
+        orbiting=false;
+        orbit.setAttribute('aria-pressed','false');
+        orbit.lastElementChild.textContent='Xoay 360°';
+        map.stop();
+    }
+    function spin(quarters) {
+        if (!orbiting) return;
+        if (!quarters) { stopOrbit(); return; }
+        map.once('moveend',()=>spin(quarters-1));
+        map.easeTo({center:marker.getLngLat(),bearing:map.getBearing()+90,
+            pitch:overview?55:70,duration:5500,easing:t=>t});
+    }
+    orbit.onclick=()=>{
+        if (orbiting) { stopOrbit(); return; }
+        map.stop();
+        orbiting=true;
+        orbit.setAttribute('aria-pressed','true');
+        orbit.lastElementChild.textContent='Dừng xoay';
+        map.once('moveend',()=>spin(4));
+        const target=marker.getLngLat();
+        map.easeTo({center:target,zoom:frame(target.toArray(),map.getZoom()),duration:500});
+    };
+    function setOverview(value) {
+        overview=value;
+        angle.lastElementChild.textContent=value?'Cận cảnh':'Toàn cảnh';
+    }
+    angle.onclick=()=>{
+        stopOrbit();
+        setOverview(!overview);
+        const target=marker.getLngLat(), view=Relief.camera(mode,map.getZoom(),overview);
+        view.zoom=frame(target.toArray(),view.zoom);
+        map.easeTo({center:target,duration:800,...view});
+    };
+    document.addEventListener('visibilitychange',stopOrbit);
+    document.addEventListener('pointerdown',event=>{ if (!orbit.contains(event.target)) stopOrbit(); },true);
+    function setView(value, initial=false) {
+        stopOrbit();
+        mode=value;
+        for (const b of modes) b.setAttribute('aria-pressed',String(+b.dataset.view===mode));
+        scene.hidden=expand.hidden=mode<4;
+        document.querySelector('#viewport').classList.toggle('scenic',mode>=4);
+        if (mode<4 && document.body.classList.contains('immersive')) fullscreen(false);
+        orbit.hidden=mode!==5;
+        setOverview(mode>=4 && map.getZoom()<14);
+        if (mode>2) {
+            map.setMaxPitch(mode===5?75:65);
             map.touchZoomRotate.enableRotation();
             map.touchPitch.enable();
             map.dragRotate.enable();
@@ -258,17 +340,32 @@ window.startMap = function (lat, lon, centerLat, centerLon, zoom, style, threeD)
             map.touchPitch.disable();
             map.dragRotate.disable();
         }
-        if (styleReady) updateLayers();
-        map.jumpTo({pitch: enabled ? 52 : 0, bearing: enabled ? -20 : 0});
+        updateLayers();
+        const view=initial || routeLine.length ? {...Relief.views[mode]} : Relief.camera(mode,map.getZoom(),overview);
+        if (view.zoom) view.zoom=frame(map.getCenter().toArray(),view.zoom);
+        if (routeLine.length) view.pitch=Math.min(view.pitch,45);
+        map.jumpTo(view);
+        if (mode===2) map.setMaxPitch(0);
     }
-    flat.onclick = () => { setView(false); PointPicker.viewMode(false); };
-    perspective.onclick = () => { setView(true); PointPicker.viewMode(true); };
+    for (const b of modes) b.onclick=()=>{ setView(+b.dataset.view); PointPicker.viewMode(mode); };
     let request = 0;
     let loading = false;
     let failed = false;
-    map.on('style.load', updateLayers);
+    map.on('style.load', () => {
+        styleReady=true;
+        // One constant pattern keeps adjacent tiles on the same texture as the camera tilts.
+        if (!map.hasImage('facade')) map.addImage('facade',Relief.facade(currentStyle==='dark'),{pixelRatio:4});
+        updateLayers();
+        drawRoute();
+    });
     map.on('error', e => {
         console.warn(String(e.error));
+        if ((e.sourceId==='elevation' || e.sourceId==='shading') && !terrainFailed && styleReady) {
+            terrainFailed=true;
+            updateLayers();
+            window.mapNotice('Chưa tải được địa hình. Đang dùng mặt đất phẳng.');
+            return;
+        }
         if (loading || (e.sourceId && e.sourceId !== (rasters[currentStyle] ? 'base' : 'openmaptiles'))) return;
         failed = true;
         showMessage('Không tải được bản đồ.', true);
@@ -284,15 +381,21 @@ window.startMap = function (lat, lon, centerLat, centerLon, zoom, style, threeD)
         if (!loading && !failed) showMessage('', false);
     });
     window.useBaseMap = async name => {
+        stopOrbit();
         const id = ++request;
         currentStyle = name;
         loading = true;
         failed = false;
         showMessage('Đang tải bản đồ…', false);
         try {
-            const next = await baseStyle(name);
+            const [next,features] = await Promise.all([baseStyle(name),towerData]);
             if (id !== request) return;
-            addBuildings(next, name, threeD);
+            towers=features;
+            groups=Relief.detailLayers(next,name,localName);
+            Relief.addTowers(next,groups,towers,name==='dark' || name==='satellite');
+            const zoom=frame(map.getCenter().toArray(),map.getZoom());
+            if (!styleReady && zoom<map.getZoom()) map.setZoom(zoom);
+            terrainFailed=false;
             if (styleReady && map.getTerrain()) map.setTerrain(null);
             styleReady = false;
             loading = false;
@@ -305,6 +408,6 @@ window.startMap = function (lat, lon, centerLat, centerLon, zoom, style, threeD)
             showMessage('Không tải được bản đồ.', true);
         }
     };
-    setView(threeD);
+    setView(mode,true);
     window.useBaseMap(style);
 };

@@ -339,7 +339,7 @@ public class MainActivity extends Activity {
         add(content, label(getString(R.string.author_label), 14, muted, false), 18);
         add(content, label(getString(R.string.author_name), 19, green, true), 2);
 
-        add(content, label("Dữ liệu TP.HCM © OpenStreetMap contributors · ODbL 1.0\nGeofabrik Việt Nam, 25/12/2026\nwww.openstreetmap.org/copyright", 13, muted, false), 16);
+        add(content, label("Dữ liệu TP.HCM và cao ốc Việt Nam © OpenStreetMap contributors · ODbL 1.0\nGeofabrik Việt Nam, 25/12/2026\nwww.openstreetmap.org/copyright", 13, muted, false), 16);
         new AlertDialog.Builder(this).setTitle(R.string.about)
                 .setView(scroll).setPositiveButton(R.string.close, null).show();
     }

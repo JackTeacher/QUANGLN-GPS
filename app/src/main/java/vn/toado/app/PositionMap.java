@@ -84,10 +84,10 @@ final class PositionMap extends WebView {
                 if (!PAGE.equals(url)) return;
                 ready = true;
                 applyTheme(night);
-                boolean threeD = context.getSharedPreferences("point", Context.MODE_PRIVATE)
-                        .getBoolean("map3d", false);
+                android.content.SharedPreferences prefs = context.getSharedPreferences("point", Context.MODE_PRIVATE);
+                int dimension = prefs.getInt("dimension", prefs.getBoolean("map3d", false) ? 3 : 2);
                 evaluateJavascript("window.startMap(" + latitude + "," + longitude + "," + centerLat
-                        + "," + centerLon + "," + zoom + "," + JSONObject.quote(mapStyle) + "," + threeD + ")", null);
+                        + "," + centerLon + "," + zoom + "," + JSONObject.quote(mapStyle) + "," + dimension + ")", null);
                 evaluateJavascript("window.initExplore(" + latitude + "," + longitude + "," + mocking + ")", null);
                 updateBadge(updateVersion);
             }
@@ -133,9 +133,10 @@ final class PositionMap extends WebView {
         @JavascriptInterface public void action(String name) {
             if (name != null) post(() -> { if (isAttachedToWindow()) action.accept(name); });
         }
-        @JavascriptInterface public void viewMode(boolean enabled) {
+        @JavascriptInterface public void viewMode(int mode) {
+            if (mode < 2 || mode > 5) return;
             getContext().getSharedPreferences("point", Context.MODE_PRIVATE)
-                    .edit().putBoolean("map3d", enabled).apply();
+                    .edit().putInt("dimension", mode).apply();
         }
         @JavascriptInterface public void picked(double lat, double lon) {
             if (!(Math.abs(lat) <= 90 && Math.abs(lon) <= 180)) return;
