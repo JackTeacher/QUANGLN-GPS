@@ -90,6 +90,7 @@ const Vietnam = (()=>{
         };
     }
     const lookup=repository(async path=>{
+        if(typeof Packs!=='undefined') return Packs.read(path);
         const response=await fetch(path);
         if (!response.ok) throw Error(path);
         return response.json();
@@ -121,10 +122,10 @@ const Vietnam = (()=>{
     }
     function segments(rows,center,radius) {
         const result=[];
-        for (const [count,f,b,forward,backward,unmarked,name,data] of rows) {
+        for (const [count,f,b,forward,backward,unmarked,name,data,meta={}] of rows) {
             const line=decode(data);
             if (geo.project(center,line).gap<=radius)
-                result.push({count,f,b,forward,backward,unmarked,name,line});
+                result.push({count,f,b,forward,backward,unmarked,name,line,meta});
         }
         return result;
     }
@@ -134,7 +135,7 @@ const Vietnam = (()=>{
             const geometry={type:'LineString',coordinates:line};
             const push=(kind,offset)=>features.push({type:'Feature',geometry,properties:{id,count,kind,offset}});
             push('bed',0);
-            if (!unmarked) for (let i=1;i<count;i++) push(i===b && f?'center':'lane',i-count/2);
+            if (!unmarked) for (let i=1;i<count;i++) push(i===b && f && f+b===count?'center':'lane',i-count/2);
         });
         return {type:'FeatureCollection',features};
     }
@@ -147,7 +148,11 @@ const Vietnam = (()=>{
         const {count,f,b,forward,backward,unmarked}=road;
         const info=[count+' làn'];
         if (f && b) info.push(f+' + '+b+' theo hai chiều');
-        else if (f || b) info.push('Một chiều');
+        else if (f || b) info.push(f+b===count?'Một chiều':'Chưa rõ đủ hai chiều');
+        if (road.meta?.bridge) info.push('Cầu');
+        if (road.meta?.tunnel) info.push('Hầm');
+        if (road.meta?.layer) info.push('Tầng '+road.meta.layer);
+        if (road.meta?.restricted) info.push('Có điều kiện lưu thông');
         if (unmarked) info.push('Không kẻ vạch');
         const along=geo.project(point,road.line).along;
         const a=geo.at(road.line,along-10),z=geo.at(road.line,along+10);
@@ -167,14 +172,15 @@ const Vietnam = (()=>{
         const matches=[];
         for (const road of roads) {
             const pos=geo.project(turn.at,road.line);
-            if (pos.gap>8) continue;
+            if (pos.gap>10) continue;
+            if (pos.gap<=7 && (road.meta?.bridge || road.meta?.tunnel || road.meta?.layer)) return null;
             const before=geo.project(a,road.line),after=geo.project(b,road.line);
             if (before.gap>8 || after.gap>8) continue;
             const start=geo.at(road.line,pos.along-6),end=geo.at(road.line,pos.along+6);
             if (geo.distance(start,end)<5) continue;
             const diff=Math.abs((geo.heading(a,b)-geo.heading(start,end)+540)%360-180);
             if (diff>20 && diff<160) continue;
-            if (pos.gap>4 || before.gap>5 || after.gap>5) return null;
+            if (road.meta?.restricted || pos.gap>4 || before.gap>5 || after.gap>5) return null;
             const reverse=diff>90;
             const count=reverse?road.b:road.f;
             if (!count && (road.f || road.b)) return null;

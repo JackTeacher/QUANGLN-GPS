@@ -3,6 +3,14 @@
 Các phiên bản được xếp từ mới đến cũ. Mã Android (`versionCode`) dùng để xác định thứ tự cập nhật khi cài APK.
 Bạn có thể đối chiếu các bản đã phát hành tại [GitHub Releases](https://github.com/JackTeacher/QUANGLN-GPS/releases).
 
+## 1.5.6 — Mã Android 20
+
+- Thêm **Hành trình** với tuyến đã lưu, nhật ký tự chọn, thống kê, nhắc bảo dưỡng, nhập xuất GPX và điều khiển mô phỏng. Dữ liệu cá nhân được lưu trên máy.
+- Chỉ đường qua tối đa 5 điểm dừng, tìm tiện ích dọc đường, so sánh đường vòng, tùy chọn hạn chế phí và cao tốc cho ô tô. Ước tính chi phí khi có định mức và giá nhiên liệu.
+- Tùy chọn tính lại tuyến khi nhiều lần định vị xác nhận đi lệch, đọc hướng rẽ bằng giọng Việt và theo dõi khi rời màn hình. Các tùy chọn ghi, theo dõi nền và tính lại mặc định tắt.
+- Dựng lại lớp làn, bổ sung thông tin cầu, hầm, hướng rẽ và điểm trường học. Hạn chế gợi ý khi thiếu dữ liệu. Chỉnh và lưu cổng riêng, xem trước giao lộ, cải thiện góc nhìn và nền tối.
+- Nền 2D ngoại tuyến, tìm đường đi bộ thử nghiệm ở trung tâm TP.HCM, Hà Nội và Đà Nẵng. Cập nhật gói dữ liệu từ GitHub, kiểm tra SHA-256 và khôi phục lần trước. Chưa hỗ trợ tính tuyến xe mới khi mất mạng hoặc đo ùn tắc trực tiếp.
+
 ## 1.5.5 — Mã Android 19
 
 - Tự hiện hộp thoại khi mở ứng dụng nếu GitHub có bản ổn định mới hơn. Xem phiên bản, dung lượng và thay đổi trong giao diện sáng hoặc tối, kể cả khi chưa cấp quyền thông báo Android.

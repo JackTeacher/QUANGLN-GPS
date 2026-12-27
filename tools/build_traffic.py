@@ -44,6 +44,10 @@ def markers(tags):
         yield 'rail', None
     if tags.get('barrier') == 'toll_booth':
         yield 'toll', None
+    if tags.get('amenity') in ('school', 'kindergarten'):
+        yield 'school', tags.get('name')
+    if tags.get('hazard') in ('curve', 'curves', 'hairpin', 'dangerous_turn', 'narrow_road', 'steep_descent'):
+        yield 'danger', tags['hazard']
     if road == 'bus_stop':
         yield 'bus', tags.get('name')
     if tags.get('amenity') in ('fuel', 'charging_station', 'parking'):
@@ -58,12 +62,17 @@ def build(file):
 
     src = osmium.FileProcessor(file, osmium.osm.NODE | osmium.osm.WAY).with_locations('sparse_mem_array')
     src = src.with_filter(osmium.filter.KeyFilter('highway', 'traffic_sign', 'traffic_calming', 'enforcement',
-                                                  'railway', 'barrier', 'amenity', 'man_made', 'maxspeed'))
+                                                  'railway', 'barrier', 'amenity', 'hazard', 'man_made', 'maxspeed'))
     for item in src:
         tags = item.tags
         if item.is_node() and item.location.valid():
             for kind, info in markers(tags):
                 put(kind, item.location.lon, item.location.lat, info)
+        elif item.is_way() and tags.get('amenity') in ('school','kindergarten') and item.is_closed() and len(item.nodes)>3:
+            points = [(node.lon,node.lat) for node in item.nodes if node.location.valid()]
+            if points:
+                x,y = zip(*points)
+                put('school', (min(x)+max(x))/2, (min(y)+max(y))/2, tags.get('name'))
         elif item.is_way() and tags.get('highway') and 'maxspeed' in tags:
             value = speed(tags)
             if value and len(item.nodes) >= 2:

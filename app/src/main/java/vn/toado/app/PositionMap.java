@@ -132,6 +132,10 @@ final class PositionMap extends WebView {
                 }
             });
         }
+        @JavascriptInterface public void exportGPX(String text) {
+            if (text != null && text.length() <= 4194304 && text.startsWith("<?xml"))
+                post(() -> { if (isAttachedToWindow()) action.accept("saveGPX:" + text); });
+        }
         @JavascriptInterface public void action(String name) {
             if (name != null) post(() -> { if (isAttachedToWindow()) action.accept(name); });
         }

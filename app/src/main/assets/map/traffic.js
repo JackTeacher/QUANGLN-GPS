@@ -22,6 +22,8 @@ const Traffic=(()=>{
         sign:['sign',14,4,'Biển báo giao thông'],
         limit:['speed',14,1,'Biển giới hạn tốc độ'],
         road:['speed',15,5,'Tốc độ trên đoạn đường'],
+        school:['safety',15,4,'Khu vực trường học'],
+        danger:['safety',14,2,'Đoạn đường cần chú ý'],
         rail:['safety',14,2,'Giao cắt đường sắt'],
         toll:['safety',13,2,'Trạm thu phí'],
         bump:['safety',15,6,'Gờ giảm tốc'],
@@ -41,6 +43,8 @@ const Traffic=(()=>{
         if (kind==='signal') return [name,'Biểu tượng chỉ vị trí đèn. Chưa có dữ liệu pha đèn theo thời gian thực.'];
         if (kind==='camera') return [name,'Chưa có thông tin về chức năng xử phạt.'];
         if (kind==='speedcam') return [name,value?'Thông tin tham khảo · '+value+' km/h':'Chưa rõ giới hạn tốc độ.'];
+        if (kind==='danger') return [{curve:'Khúc cua',curves:'Nhiều khúc cua',hairpin:'Cua gấp',dangerous_turn:'Khúc cua nguy hiểm',narrow_road:'Đường hẹp',steep_descent:'Dốc xuống'}[value] || name,'Theo dữ liệu OpenStreetMap'];
+        if (kind==='school') return [name,(value?value+' · ':'')+'Điểm đại diện, có thể cách cổng trường.'];
         if (kind==='bump') return [value==='rumble_strip'?'Vạch giảm tốc':name,''];
         return [name,value || ''];
     }
@@ -107,11 +111,14 @@ const Traffic=(()=>{
             g.shadowColor='transparent';label('STOP',10,21.5,white);
         } else if (kind==='yield') {
             path('M3 6H33L18 32Z',white,red,3);
-        } else if (kind==='sign' || kind==='bump' || kind==='rail') {
+        } else if (kind==='sign' || kind==='school' || kind==='danger' || kind==='bump' || kind==='rail') {
             path('M18 3L34 31H2Z','#ffda57',red,2.3);g.shadowColor='transparent';
             if (kind==='bump') path('M9 25H12Q18 14 24 25H27',null,ink,2.8);
             else if (kind==='rail') path('M13 17L23 26M23 17L13 26',null,ink,3);
-            else label('!',18,27,ink);
+            else if(kind==='school') {
+                circle(16,15,2.2,ink);circle(22,18,1.8,ink);
+                path('M10 21L15 18L20 21L23 20L26 23M15 18L15 23L10 27M15 23L18 27M22 21L21 26M22 23L25 27',null,ink,1.9);
+            } else label('!',18,27,ink);
         } else {
             circle(18,18,16,white);g.shadowColor='transparent';
             if (kind==='limit' || kind==='road') {
@@ -165,7 +172,7 @@ const Traffic=(()=>{
             if (!data) {
                 if (loading) return;
                 loading=true;
-                fetch('traffic.json').then(r=>r.json()).then(d=>{data=d;refresh();})
+                Packs.read('traffic.json').then(d=>{data=d;refresh();})
                     .catch(()=>window.mapNotice('Không thể đọc dữ liệu giao thông trên máy.'))
                     .finally(()=>loading=false);
                 return;

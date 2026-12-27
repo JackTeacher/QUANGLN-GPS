@@ -49,19 +49,23 @@ const Trips = (() => {
             lat:center[1].toFixed(3),lon:center[0].toFixed(3)});
         return 'https://photon.komoot.io/api/?'+params;
     }
-    function url(mode, start, end, preference, provider) {
-        const points=[start,end];
+    function url(mode, start, end, preference, provider, stops=[],options={}) {
+        const points=[start,...stops.map(s=>s.point),end];
         if (provider==='Valhalla') {
             const costing={car:'auto',scooter:'motor_scooter',bike:'bicycle',foot:'pedestrian'}[mode];
             const data={locations:points.map(([lon,lat])=>({lon,lat,radius:300})),costing,
-                shape_format:'geojson',format:'osrm',alternates:2};
-            if (preference==='short') data.costing_options={[costing]:{shortest:true}};
+                shape_format:'geojson',format:'osrm',alternates:stops.length?0:2};
+            const costs={};
+            if (preference==='short') costs.shortest=true;
+            if (mode==='car' && options.avoidTolls) costs.use_tolls=0;
+            if (mode==='car' && options.avoidHighways) costs.use_highways=0;
+            if (Object.keys(costs).length) data.costing_options={[costing]:costs};
             return 'https://valhalla1.openstreetmap.de/route?json='+encodeURIComponent(JSON.stringify(data));
         }
         if (!['car','bike','foot'].includes(mode)) throw new Error('Unsupported profile');
         const coords=points.map(p=>p.map(x=>x.toFixed(6)).join(',')).join(';');
         return 'https://routing.openstreetmap.de/routed-'+mode+'/route/v1/driving/'+coords+
-            '?steps=true&alternatives=3&geometries=geojson&overview=full&radiuses=300;300';
+            '?steps=true&alternatives='+(stops.length?'false':'3')+'&geometries=geojson&overview=full&radiuses='+points.map(()=>300).join(';');
     }
     function providers(mode, preference) {
         return mode==='scooter' ? ['Valhalla'] : preference==='short' ? ['Valhalla','OSRM'] : ['OSRM','Valhalla'];
@@ -83,7 +87,7 @@ const Trips = (() => {
         }
         return routes.sort((a,b)=>a.score-b.score || a.distance-b.distance || a.duration-b.duration);
     }
-    function parse(data, provider, mode, preference, start, end) {
+    function parse(data, provider, mode, preference, start, end, stops=[]) {
         const list=[];
         for (const raw of data.routes || []) {
             try {
@@ -94,10 +98,12 @@ const Trips = (() => {
                 // Do not silently choose a disconnected road or a distant snap point.
                 r.startGap=start?geo.distance(start,r.line[0]):0;
                 r.endGap=end?geo.distance(end,r.line[r.line.length-1]):0;
+                const via=r.steps.filter(s=>s.via);
+                if (via.length!==stops.length || via.some((s,i)=>geo.distance(s.point,stops[i].point)>50)) continue;
                 if (r.startGap>300 || r.endGap>300) continue;
                 if (list.some(x=>x.line.length===r.line.length && x.line.every((p,i)=>
                     p[0]===r.line[i][0] && p[1]===r.line[i][1]))) continue;
-                list.push({...r,mode,provider});
+                list.push({...r,mode,provider,stops:stops.slice()});
             } catch (_) { /* Ignore an incomplete alternative while preserving valid routes. */ }
         }
         if (!list.length) throw new Error('No route');

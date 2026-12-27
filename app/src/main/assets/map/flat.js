@@ -21,6 +21,7 @@ function startFlatMap(lat, lon, centerLat, centerLon, zoom, style) {
     };
 
     window.useBaseMap = async function (style) {
+        if(Packs.offline && activeGroup) return;
         currentStyle = style;
         if (activeGroup) map.removeLayer(activeGroup);
         const group = new ol.layer.Group();
@@ -33,6 +34,7 @@ function startFlatMap(lat, lon, centerLat, centerLon, zoom, style) {
         const loaded = () => {
             if (activeGroup === group) showMessage('', false);
         };
+        if(Packs.offline) {Packs.layer(map,group,loaded);return;}
         const tiles = rasters[style];
         // Register before apply starts requesting visible tiles.
         const observed = new Set();
@@ -83,9 +85,9 @@ function startFlatMap(lat, lon, centerLat, centerLon, zoom, style) {
     }
     map.on('pointerdrag',()=>window.pauseFollow && window.pauseFollow());
     window.atlas = {
-        follow(p,first) {
+        follow(p,first,speed=0) {
             view.cancelAnimations();
-            view.animate({center:xy(p),zoom:17.5,duration:first?0:800,easing:t=>t});
+            view.animate({center:xy(p),zoom:speed>=65?16.3:speed>=35?17:17.7,duration:first?0:800,easing:t=>t});
         },
         bearing:()=>0,
         pin:p => marker.setPosition(xy(p)),

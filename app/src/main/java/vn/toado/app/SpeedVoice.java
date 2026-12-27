@@ -12,7 +12,7 @@ import android.speech.tts.Voice;
 
 import java.util.Set;
 
-// Only numeric readings are accepted. Never pass locations or user text to the engine.
+// Use a locally installed voice and avoid queued directions after passing a turn.
 final class SpeedVoice {
     private final Context context;
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -75,6 +75,16 @@ final class SpeedVoice {
         prepare();
         if (ready || failed) play();
         else main.postDelayed(timeout, 3000);
+    }
+
+    void guide(String message) {
+        if (closed || message.isEmpty() || message.length() > 180) return;
+        if (pending != null || (ready && engine.isSpeaking())) return;
+        pending = message.replaceAll("[\\p{Cntrl}<>]", " ");
+        sequence++;
+        prepare();
+        if (ready || failed) play();
+        else main.postDelayed(timeout, 2500);
     }
 
     private void play() {

@@ -28,7 +28,7 @@ async function verify() {
                     points++;
                 } else {
                     const [n,f,b,forward,backward,,name,data]=row;
-                    assert.ok(n>0 && n<=16 && (!f && !b || f+b===n),name);
+                    assert.ok(n>0 && n<=16 && (f+b===n || (!f || !b) && f+b<n),name);
                     if (forward) assert.equal(vn.arrows(forward).length,f);
                     if (backward) assert.equal(vn.arrows(backward).length,b);
                     if (forward || backward) turnRows++;

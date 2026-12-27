@@ -70,6 +70,8 @@ def lanes(t):
             if key == 'backward' and not b:
                 b = count
     one = t.get('oneway', 'yes' if t['highway']=='motorway' or t.get('junction')=='roundabout' else '')
+    if one in ('yes','1','true','-1') and not n and t.get('turn:lanes'):
+        n = len(t['turn:lanes'].split('|'))
     if one in ('yes','1','true'):
         n = n or f
         f, b = n, 0
@@ -78,7 +80,7 @@ def lanes(t):
         f, b = 0, n
     else:
         n = n or (f+b if f and b else 0)
-        if not f or not b or f+b != n:
+        if (f and b and f+b != n) or (not (f and b) and f+b >= n):
             f = b = 0
     if not 1 <= n <= 16:
         return
@@ -86,6 +88,17 @@ def lanes(t):
         text = t.get('turn:lanes:'+direction) or (t.get('turn:lanes') if n == count else '')
         return text if text and len(text.split('|')) == count else ''
     return [n, f, b, turns('forward', f), turns('backward', b), int(t.get('lane_markings')=='no')]
+
+
+def structure(t):
+    extra = {}
+    for k in ('bridge', 'tunnel', 'layer'):
+        if t.get(k) not in (None, 'no', '0'):
+            extra[k] = t[k]
+    for key in ('motor_vehicle', 'motorcar', 'motorcycle', 'access', 'vehicle'):
+        if t.get(key) not in (None, 'yes', 'permissive') or key+':conditional' in t:
+            extra['restricted'] = True
+    return [extra] if extra else []
 
 
 def build(file):
@@ -99,7 +112,8 @@ def build(file):
 
     source = osmium.FileProcessor(file).with_locations('sparse_mem_array')
     source = source.with_areas(osmium.filter.KeyFilter(*KEYS))
-    source = source.with_filter(osmium.filter.KeyFilter(*KEYS, 'lanes','lanes:forward','lanes:backward'))
+    source = source.with_filter(osmium.filter.KeyFilter(*KEYS, 'lanes','lanes:forward','lanes:backward',
+                                                         'turn:lanes','turn:lanes:forward','turn:lanes:backward'))
     for obj in source:
         t = obj.tags
         if obj.is_way():
@@ -119,7 +133,7 @@ def build(file):
                 data = [a,b]
                 for j in range(start+1,i+1):
                     data.extend([pts[j][k]-pts[j-1][k] for k in (0,1)])
-                put('r', (x+a)//2, (y+b)//2, [*info,name,data])
+                put('r', (x+a)//2, (y+b)//2, [*info,name,data,*structure(t)])
                 start = i
             continue
         if not (obj.is_node() or obj.is_area()):

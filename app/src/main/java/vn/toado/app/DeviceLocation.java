@@ -10,22 +10,26 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 
-// Only the visible map may hold a real location subscription.
+// A background session must be explicitly requested from the visible activity.
 final class DeviceLocation implements LocationListener {
     private final LocationManager manager;
     private final PositionMap map;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private boolean running, continuous;
+    private final Context context;
+    private boolean background;
+    private final Runnable end = () -> fail("Đã dừng theo dõi GPS.");
     private long lastGps;
     private final Runnable timeout = () -> fail("Chưa có tín hiệu GPS đủ chính xác. Hãy thử lại ở nơi thoáng.");
 
     DeviceLocation(Context context, PositionMap map) {
+        this.context = context.getApplicationContext();
         manager = context.getSystemService(LocationManager.class);
         this.map = map;
     }
 
     @SuppressLint("MissingPermission")
-    void start(boolean track) {
+    void start(boolean track, boolean inBackground) {
         stop();
         if (GpsService.active != null) {
             fail("Hãy dừng giả lập GPS để dùng vị trí thật.");
@@ -42,7 +46,16 @@ final class DeviceLocation implements LocationListener {
             }
             if (!running) fail("Hãy bật Vị trí trên điện thoại rồi thử lại.");
             else {
-                map.setKeepScreenOn(track);
+                background = track && inBackground;
+                if (background) {
+                    NavigationService.endSession = end;
+                    try { context.startForegroundService(new android.content.Intent(context, NavigationService.class)); }
+                    catch (RuntimeException ex) {
+                        fail("Android chưa cho phép dẫn đường nền.");
+                        return;
+                    }
+                }
+                map.setKeepScreenOn(track && !background);
                 handler.postDelayed(timeout, 25000);
             }
         } catch (SecurityException | IllegalArgumentException e) {
@@ -50,12 +63,18 @@ final class DeviceLocation implements LocationListener {
         }
     }
 
+    boolean inBackground() { return background && isTracking(); }
     boolean isTracking() { return running && continuous; }
 
     boolean stop() {
         handler.removeCallbacks(timeout);
         if (!running) return false;
         running = false;
+        if (background && NavigationService.endSession == end) {
+            NavigationService.endSession = null;
+            context.stopService(new android.content.Intent(context,NavigationService.class));
+        }
+        background = false;
         map.setKeepScreenOn(false);
         manager.removeUpdates(this);
         return true;
@@ -79,7 +98,7 @@ final class DeviceLocation implements LocationListener {
         else if (lastGps > 0 && now - lastGps < 5000) return;
         handler.removeCallbacks(timeout);
         if (!continuous) stop();
-        else handler.postDelayed(timeout, 15000);
+        else handler.postDelayed(timeout, 60000);
         map.fix(location);
     }
 

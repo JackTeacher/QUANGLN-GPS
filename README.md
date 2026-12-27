@@ -8,6 +8,7 @@
 
 | Phiên bản | Mã Android | Trạng thái |
 | --- | --- | --- |
+| 1.5.6 | 20 | Hành trình, dẫn đường nhiều điểm và ngoại tuyến thử nghiệm |
 | 1.5.5 | 19 | Tự hiện thông báo bản mới khi mở ứng dụng |
 | 1.5.4 | 18 | Theo dõi đúng chặng và kiểm tra làn trước lượt rẽ |
 | 1.5.3 | 17 | Danh mục địa điểm Việt Nam, sơ đồ làn và biểu tượng phương tiện |
@@ -24,6 +25,19 @@
 | [1.0.0](https://github.com/JackTeacher/QUANGLN-GPS/releases/tag/v1.0.0) | 6 | Bản OTA đầu tiên trên GitHub |
 
 Nhánh `main` có thể có tính năng mới hơn APK công khai. Các bản trước 1.0.2 chưa có lịch sử mã nguồn trong kho này.
+
+## Hành trình từ bản 1.5.6
+
+Mở **Hành trình** trên bản đồ hoặc **Đã lưu → Hành trình của tôi**. Ở đây có tùy chọn dẫn đường, nhật ký, quản lý dữ liệu, đọc GPX và mô phỏng điều khiển tay. Android chỉ theo dõi nền nếu bạn bật **Tiếp tục khi tắt màn hình** trước khi bắt đầu. Khi đó có thể dừng từ thông báo GPS hoặc trong app. Phiên không tự khởi động lại nếu Android đóng ứng dụng. Giọng nói và cập nhật nền còn phụ thuộc thiết bị và khả năng chạy WebView.
+
+- **Chỉ đường** hỗ trợ tối đa 5 điểm dừng theo thứ tự. Các điểm được gửi đến nhà cung cấp khi tính trực tuyến. Tùy chọn hạn chế phí hoặc cao tốc dành cho ô tô sẽ ưu tiên dùng Valhalla và không bảo đảm tránh hết. **Các bước** có mục lưu, xuất GPX và tìm điểm dừng gần 30 km đầu tuyến. Chọn điểm để tính lại và xem chênh lệch thời gian trước khi đổi. Xe buýt vẫn chỉ tra cứu hai đầu trong ứng dụng ngoài.
+- Bật **Tự tính lại tuyến** để gửi vị trí mới khi lệch liên tục ít nhất 4,5 giây, GPS có sai số báo cáo tối đa 16 m và có di chuyển. Khoảng chờ sau mỗi lần tự yêu cầu là 30 giây. Nếu muốn tự kiểm tra trước, giữ tùy chọn này tắt. **Giọng Việt** dùng giọng ngoại tuyến trên máy. Tắt **Đọc hướng rẽ** để chỉ nghe cảnh báo.
+- **Ghi hành trình** mặc định tắt. Khi bật, lưu tối đa 20 chuyến GPS thật sau khi kết thúc, tối đa 5.000 điểm mỗi chuyến. Ghi khi di chuyển nên có thể bỏ qua đoạn dừng và đoạn mất tín hiệu. Thống kê và mốc bảo dưỡng dùng các chuyến còn lưu. Lưu riêng tối đa 12 tuyến tùy dung lượng. Tệp GPX được chọn bằng Android, nhập một chặng tối đa 4 MB và 30.000 điểm. Khi xuất rút gọn, app bỏ điểm trong 200 m ở hai đầu. Tệp vẫn có thể tiết lộ vị trí cá nhân.
+- Chạm tên điểm đến → **Lối vào gần ghim** để kiểm tra cổng hoặc tự lưu ghim. Cổng gần đó có thể thuộc địa chỉ khác. **Ghi chú bản đồ** chỉ lưu riêng, không ảnh hưởng chỉ dẫn.
+- Khi mô phỏng tuyến, mở **Các bước** để tạm dừng, thay tốc độ, tua đến lượt rẽ, thử mất GPS hoặc dừng mô phỏng ở đèn. Dừng 5 giây là kịch bản thử, không thể hiện pha đèn thực.
+- **Bản đồ ngoại tuyến** dùng nền giản lược theo các đường đã có dữ liệu. Đi bộ thử nghiệm trong các khung trung tâm ghi trong [build_walk.py](tools/build_walk.py). Điểm ghim có thể cách nút đường tới 80 m. Bản thử chưa kiểm tra hết vỉa hè, lối qua đường và hạn chế theo giờ. Đối chiếu điều kiện thực tế trước khi đi. Xe cơ giới vẫn cần mạng để tính tuyến mới. Không có nguồn giao thông trực tiếp.
+- Khi tải thêm gói, máy đọc danh mục và các tệp JSON từ nhánh main trên GitHub, đối chiếu dung lượng và SHA-256 của từng tệp rồi thay dữ liệu bằng một giao dịch IndexedDB. Lưu một lần khôi phục. Tên ô tải tiết lộ vùng đã chọn. Mở lại ứng dụng để toàn bộ bộ nhớ đệm dùng gói mới. Cập nhật gói không thay APK.
+- Chạy `node tests/journey.test.js` để kiểm tra thuật toán, ba vùng đi bộ và mã kiểm tra các gói. Các kiểm thử này không thay thế chạy thử thực địa.
 
 ## Kiểm tra tuyến và làn từ bản 1.5.4
 
@@ -102,7 +116,7 @@ Khi dẫn đường thật, nút loa cho phép bật tắt âm báo. Ứng dụn
 ## Bản đồ và cảnh báo
 
 1. Gõ tên hoặc địa chỉ vào thanh tìm kiếm, chọn một danh mục quanh ghim hoặc chạm lên bản đồ. Dùng biểu tượng đánh dấu để lưu một địa điểm.
-2. Chọn **Chỉ đường**, sau đó chọn phương tiện và điểm xuất phát. **Các bước** hiển thị hướng dẫn từng chặng. **Dẫn đường** cập nhật theo vị trí thật khi ứng dụng đang mở.
+2. Chọn **Chỉ đường**, sau đó chọn phương tiện và điểm xuất phát. **Các bước** hiển thị hướng dẫn từng chặng. **Dẫn đường** cập nhật theo vị trí thật khi ứng dụng đang mở hoặc bạn đã bật theo dõi nền.
 3. Chọn **Cảnh báo** để kiểm tra khu vực gần ghim. **Khi di chuyển** dùng vị trí thật, có tùy chọn báo âm. Khi chưa chọn tuyến, cảnh báo dựa trên khoảng cách, có thể gồm đường song song hoặc chiều ngược lại. Dữ liệu không thay thế biển báo thực tế.
 4. **Phạt nguội** mở trang của Cục CSGT trong trình duyệt để tự tra cứu. Ứng dụng không lưu biển số hay tự nhận kết quả vi phạm.
 
@@ -147,8 +161,10 @@ Ba tệp `houses.json`, `places.json`, `signs.json` trong [assets/map](app/src/m
 
 Tệp [towers.json](app/src/main/assets/map/towers.json) là dữ liệu phái sinh từ cùng bản trích xuất Geofabrik, © OpenStreetMap contributors, [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Có 2.437 bản ghi công trình hoặc phần công trình có tên trong tệp Việt Nam, lọc theo chiều cao từ 24 m hoặc ít nhất 8 tầng. Mỗi dòng lưu tên, kinh độ và vĩ độ nhân một triệu, chiều cao tính bằng mét và số tầng. Giá trị 0 biểu thị thiếu số liệu. Tên [Landmark 81](https://vincom.com.vn/vincom-center-landmark-81/gioi-thieu) được bổ sung cho bản ghi Vincom Center tương ứng. Khi căn khung hình, ứng dụng ước tính 3 m mỗi tầng nếu thiếu chiều cao.
 
-Tệp [traffic.json](app/src/main/assets/map/traffic.json) là dữ liệu phái sinh từ [Geofabrik Việt Nam](https://download.geofabrik.de/asia/vietnam.html) ngày 25/12/2026, © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Tệp có 141.266 bản ghi, gồm 11.279 điểm đèn tín hiệu, 47 camera tốc độ và 18 camera giao thông. Mỗi ô rộng 0,05 độ lưu loại, kinh độ và vĩ độ nhân một triệu cùng thông tin bổ sung nếu có. Dữ liệu lớp giao thông được đọc từ APK khi mở 4D hoặc 5D.
+Tệp [traffic.json](app/src/main/assets/map/traffic.json) là dữ liệu phái sinh từ [Geofabrik Việt Nam](https://download.geofabrik.de/asia/vietnam.html) ngày 25/12/2026, © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Tệp có 152.265 bản ghi, trong đó có 10.999 điểm đại diện trường học, gồm 11.279 điểm đèn tín hiệu, 47 camera tốc độ và 18 camera giao thông. Mỗi ô rộng 0,05 độ lưu loại, kinh độ và vĩ độ nhân một triệu cùng thông tin bổ sung nếu có. Dữ liệu lớp giao thông được đọc từ APK khi mở 4D hoặc 5D.
 
-Thư mục [vn](app/src/main/assets/map/vn) là cơ sở dữ liệu phái sinh từ [Geofabrik Việt Nam](https://download.geofabrik.de/asia/vietnam.html) ngày 25/12/2026, © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Tệp bắt đầu bằng `p` chứa 85.041 bản ghi địa điểm. Tệp bắt đầu bằng `r` chứa 96.280 phần hình học từ 69.467 đoạn đường OSM có dữ liệu làn. Một đường có thể gồm nhiều đoạn. Các tệp chia theo ô 0,5 độ và lập chỉ mục theo ô 0,02 độ. Tọa độ lưu bằng phần triệu độ, các đỉnh tiếp theo lưu chênh lệch so với đỉnh trước. Xem [số làn](https://wiki.openstreetmap.org/wiki/Key:lanes) và [hướng rẽ từng làn](https://wiki.openstreetmap.org/wiki/Key:turn:lanes). Chạy `python tools/build_vietnam.py vietnam-latest.osm.pbf` để tạo lại và `node tests/vietnam.test.js` để kiểm tra.
+Thư mục [vn](app/src/main/assets/map/vn) là cơ sở dữ liệu phái sinh từ [Geofabrik Việt Nam](https://download.geofabrik.de/asia/vietnam.html) ngày 25/12/2026, © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Tệp bắt đầu bằng `p` chứa 85.041 bản ghi địa điểm. Tệp bắt đầu bằng `r` chứa 96.290 phần hình học từ 69.477 đoạn đường OSM có dữ liệu làn. Một đường có thể gồm nhiều đoạn. Các tệp chia theo ô 0,5 độ và lập chỉ mục theo ô 0,02 độ. Tọa độ lưu bằng phần triệu độ, các đỉnh tiếp theo lưu chênh lệch so với đỉnh trước. Xem [số làn](https://wiki.openstreetmap.org/wiki/Key:lanes) và [hướng rẽ từng làn](https://wiki.openstreetmap.org/wiki/Key:turn:lanes). Chạy `python tools/build_vietnam.py vietnam-latest.osm.pbf` để tạo lại và `node tests/vietnam.test.js` để kiểm tra.
 
 Để tạo lại dữ liệu với Python và gói `osmium==4.4.0`, tải tệp Vietnam OSM PBF từ Geofabrik rồi chạy `python tools/build_city.py vietnam-latest.osm.pbf`, `python tools/build_towers.py vietnam-latest.osm.pbf` và `python tools/build_traffic.py vietnam-latest.osm.pbf`. Kiểm tra bằng `node tests/city.test.js`, `node tests/roads.test.js`, `node tests/trips.test.js`, `node tests/relief.test.js`, `node tests/speed.test.js` và `node tests/traffic.test.js`. Khi dùng bản dữ liệu mới, cần kiểm tra lại các địa chỉ mẫu và cập nhật ngày trích xuất trong phần giới thiệu.
+
+Các tệp `walk_*.json` gồm cổng và mạng đi bộ từ cùng trích xuất Việt Nam, © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Dựng bằng `python tools/build_walk.py vietnam-latest.osm.pbf`. Sau khi thay đổi dữ liệu, chạy `python tools/package_map.py` để tạo lại danh mục gói.

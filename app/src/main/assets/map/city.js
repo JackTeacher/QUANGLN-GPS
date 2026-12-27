@@ -5,7 +5,7 @@ const City=(()=>{
     const {fold}=typeof module!=='undefined' ? require('./trips.js') : Trips;
     const xy=(x,y)=>[x/1e6,y/1e6];
     const inside=([x,y])=>x>=106.51 && x<=106.86 && y>=10.64 && y<=10.89;
-    const clean=s=>fold(s).replace(/[,.\s]+/g,' ').trim();
+    const clean=s=>fold(s).replace(/^h\.\s*(\d+)/,'hem $1').replace(/^(\d+[a-z0-9/]*)\s+(?:d\.|duong )\s*/,'$1 ').replace(/[,.\s]+/g,' ').trim();
     const streetKey=s=>clean(s).replace(/^(duong|pho) /,'');
     const citySuffix=/ (?:o )?(?:tp ?|thanh pho )?(?:hcm|ho chi minh|sai gon)$/;
     function address(text) {
@@ -56,6 +56,11 @@ const City=(()=>{
         return (text,center)=>{
             const q=clean(text), key=q.replace(citySuffix,'');
             const addr=address(q);
+            if (addr && !streets.has(addr.street) && addr.street.length>=7 && typeof Journey!=='undefined') {
+                const candidates=Array.from(streets.keys()).filter(k=>Journey.typo(addr.street,k));
+                if(candidates.length===1) return locate(addr.number,streets.get(candidates[0]).name,streets.get(candidates[0]).rows)
+                    .map(i=>({...i,approximate:true,address:'Gần đúng tên đường · '+i.address}));
+            }
             if (addr) {
                 const items=[];
                 if (addr.street.length<3) return items;

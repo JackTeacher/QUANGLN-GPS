@@ -95,6 +95,7 @@ window.startMap = function (lat, lon, centerLat, centerLon, zoom, style, mode) {
     if (!Relief.views[mode]) mode=2;
     let map;
     try {
+        if(Packs.offline) throw Error('Offline vector base');
         // Android and OpenLayers use 256 px tiles. MapLibre's camera uses 512 px.
         map = new maplibregl.Map({container: 'map', center: [centerLon, centerLat], zoom: zoom - 1,
             minZoom: 1, maxZoom: 20, attributionControl: false, renderWorldCopies: false,
@@ -106,7 +107,7 @@ window.startMap = function (lat, lon, centerLat, centerLon, zoom, style, mode) {
         document.querySelector('#detail').hidden=true;
         for (const b of modes) if (b!==flat) {
             b.setAttribute('aria-disabled','true');
-            b.onclick=()=>showMessage(b.textContent+' cần WebGL 2. Hãy cập nhật Android System WebView.',false);
+            b.onclick=()=>showMessage(Packs.offline?'Chế độ ngoại tuyến dùng bản đồ 2D.':b.textContent+' cần WebGL 2. Hãy cập nhật Android System WebView.',false);
         }
         flat.onclick = () => showMessage('', false);
         startFlatMap(lat, lon, centerLat, centerLon, zoom, style);
@@ -183,9 +184,17 @@ window.startMap = function (lat, lon, centerLat, centerLon, zoom, style, mode) {
     map.on('dragstart',()=>window.pauseFollow && window.pauseFollow());
     window.atlas = {
         traffic,
-        follow(p,first) {
-            map.easeTo({center:p,zoom:17.25,offset:[0,Math.min(55,map.getContainer().clientHeight*.11)],
+        follow(p,first,speed=0) {
+            map.easeTo({center:p,zoom:speed>=65?16:speed>=35?16.7:17.25,offset:[0,Math.min(55,map.getContainer().clientHeight*.11)],
                 duration:first?0:800,easing:t=>t});
+        },
+        junction(r) {
+            const step=r.steps.find(s=>s.along>12 && s.kind!=='arrive' && s.kind!=='depart');
+            if(!step) return window.mapNotice('Chưa có giao lộ trên tuyến.');
+            setView(4,false);
+            const approach=Roads.at(r.line,step.along-18);
+            map.easeTo({center:step.point,bearing:Roads.heading(approach,step.point),pitch:52,zoom:17.75,duration:700});
+            window.mapNotice('Xem trước · '+step.title);
         },
         bearing:()=>map.getBearing(),
         pin:p => marker.setLngLat(p),
@@ -256,6 +265,12 @@ window.startMap = function (lat, lon, centerLat, centerLon, zoom, style, mode) {
             }
         }
     };
+    let lowPower=false;
+    window.atlas.power=enabled=>{
+        lowPower=enabled;
+        if(enabled) stopOrbit();
+        updateLayers();
+    };
     let groups, terrainFailed=false, overview=false, orbiting=false;
     let towers=[];
     function frame(point, zoom) {
@@ -292,14 +307,16 @@ window.startMap = function (lat, lon, centerLat, centerLon, zoom, style, mode) {
     new MutationObserver(refreshTraffic).observe(document.querySelector('#viewport'),{attributes:true,attributeFilter:['class']});
     function updateLayers() {
         if (!styleReady) return;
-        const terrain=!terrainFailed && !routeLine.length && (mode>=4 || (mode===3 && currentStyle==='topo'));
-        const visible=Relief.visibility(mode,options,routeLine.length>0,terrain);
+        const terrain=!lowPower && !terrainFailed && !routeLine.length && (mode>=4 || (mode===3 && currentStyle==='topo'));
+        const visible=Relief.visibility(mode,lowPower?{...options,buildings:false}:options,routeLine.length>0,terrain);
         for (const [key,ids] of Object.entries(groups)) for (const id of ids) {
             const visibility=visible[key]?'visible':'none';
             if (map.getLayoutProperty(id,'visibility')!==visibility) map.setLayoutProperty(id,'visibility',visibility);
         }
-        const dark=darkBase(currentStyle), enhanced=mode>=4 && !routeLine.length;
-        map.setLight({anchor:'map',position:[1.3,215,48],color:dark?'#cee4ff':'#fff3dc',intensity:enhanced?0.51:0.36});
+        const dark=darkBase(currentStyle), enhanced=!lowPower && mode>=4 && !routeLine.length;
+        const hour=new Date().getHours(), daylight=Math.max(0,Math.sin((hour-6)*Math.PI/12));
+        map.setLight({anchor:'map',position:[1.3,90+Math.max(0,Math.min(12,hour-6))*15,78-45*daylight],
+            color:dark || !daylight?'#cee4ff':daylight<.48?'#ffd69b':'#fff3dc',intensity:enhanced ? .30+.23*daylight:.36});
         map.setSky(enhanced?Relief.sky(dark):null);
         if (!!map.getTerrain()!==terrain) map.setTerrain(terrain?{source:'elevation',exaggeration:1.25}:null);
         refreshTraffic();

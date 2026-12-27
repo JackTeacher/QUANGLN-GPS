@@ -52,7 +52,8 @@ public class MainActivity extends Activity {
     private AppUpdates updates;
     private AlertDialog simulator;
     private DeviceLocation device;
-    private boolean tracking;
+    private boolean tracking, background;
+    private TrackFiles tracks;
     private static final int LOCATION_PERMISSION = 3;
     private static final String[] MAP_STYLES = {"system", "liberty", "osm", "satellite", "topo", "bright", "positron", "dark"};
     private int mapIndex;
@@ -96,6 +97,7 @@ public class MainActivity extends Activity {
         positionMap = new PositionMap(this, latitude, longitude, actualMap(), state, this::picked, this::mapAction);
         root.addView(positionMap, MATCH, MATCH);
         device = new DeviceLocation(this, positionMap);
+        tracks = new TrackFiles(this,positionMap);
         updates = new AppUpdates(this, positionMap, device);
         createSimulator();
         refreshPoint();
@@ -213,12 +215,19 @@ public class MainActivity extends Activity {
 
     private void mapAction(String action) {
         if (isFinishing() || isDestroyed()) return;
+        if (action.startsWith("saveGPX:")) { tracks.pick(action.substring(8)); return; }
+        if (action.startsWith("guide:")) {
+            if (device.isTracking()) voice.guide(action.substring(6));
+            return;
+        }
         if (action.matches("overspeed:[0-9]{1,3}:[0-9]{1,3}")) {
             String[] values = action.split(":");
             if (device.isTracking()) voice.warn(Integer.parseInt(values[1]), Integer.parseInt(values[2]));
             return;
         }
         switch (action) {
+            case "reloadMap": if (!device.isTracking()) positionMap.reload(); break;
+            case "openGPX": tracks.pick(null); break;
             case "settings": showSettings(); break;
             case "update": updates.check(true); break;
             case "layers": chooseMap(); break;
@@ -226,13 +235,15 @@ public class MainActivity extends Activity {
             case "mock": showState(); simulator.show(); break;
             case "locate":
             case "track":
-                tracking = action.equals("track");
+            case "trackBackground":
+                background = action.equals("trackBackground");
+                tracking = background || action.equals("track");
                 if (GpsService.active != null) {
                     positionMap.locationError("Dừng giả lập GPS trước khi dùng vị trí thật.");
                 } else if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
                     requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,
                             Manifest.permission.ACCESS_COARSE_LOCATION}, LOCATION_PERMISSION);
-                } else device.start(tracking);
+                } else device.start(tracking, background);
                 break;
             case "stop": device.stop(); voice.stop(); break;
             case "silence": voice.stop(); break;
@@ -316,7 +327,7 @@ public class MainActivity extends Activity {
         super.onRequestPermissionsResult(request, permissions, results);
         if (request == LOCATION_PERMISSION) {
             if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED)
-                device.start(tracking);
+                device.start(tracking, background);
             else positionMap.locationError("Cần quyền vị trí chính xác. Bạn vẫn có thể chọn điểm trên bản đồ.");
             return;
         }
@@ -613,7 +624,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onPause() {
         updates.pause();
-        positionMap.onPause();
+        if (!device.inBackground()) positionMap.onPause();
         prefs.edit().putLong("latitude", Double.doubleToRawLongBits(latitude))
                 .putLong("longitude", Double.doubleToRawLongBits(longitude)).apply();
         super.onPause();
@@ -622,8 +633,10 @@ public class MainActivity extends Activity {
     @Override protected void onStop() {
         updates.stop();
         if (GpsService.stateChanged == onSessionChange) GpsService.stateChanged = null;
-        voice.stop();
-        if (device.stop()) positionMap.locationError("Đã dừng định vị khi rời ứng dụng.");
+        if (!device.inBackground()) {
+            voice.stop();
+            if (device.stop()) positionMap.locationError("Đã dừng định vị khi rời ứng dụng.");
+        }
         super.onStop();
     }
 
@@ -640,6 +653,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
+        tracks.result(request, result, data);
         if (request == AppUpdates.INSTALL_PERMISSION) updates.permissionResult();
     }
 
@@ -650,6 +664,7 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        tracks.close();
         updates.close();
         device.stop();
         voice.close();

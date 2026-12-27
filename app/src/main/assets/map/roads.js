@@ -87,12 +87,19 @@ const Roads = (() => {
         const sums=lengthTable(r.geometry.coordinates);
         const distanceOnMap=sums[sums.length-1];
         if (!(distanceOnMap>0) || !Number.isFinite(r.distance) || !Number.isFinite(r.duration)) throw Error('geometry');
-        const total=r.legs[0].steps.reduce((n,s)=>n+s.distance,0);
+        const rawSteps=r.legs.flatMap((leg,i)=>{
+            if (!leg.steps?.length) throw Error('missing leg');
+            return leg.steps
+                .map(s=>s.maneuver.type==='arrive' && i<r.legs.length-1 ? {...s,via:i+1}:s);
+        });
+        // Keep the departure distance after each stop, even when the next street changes.
+        const total=rawSteps.reduce((n,s)=>n+s.distance,0);
         if (!(total>0) || !Number.isFinite(total)) throw Error('steps');
         const scale=distanceOnMap/total;
         let along = 0;
-        const steps = r.legs[0].steps.map(s => {
+        const steps = rawSteps.map(s => {
             const step = {title:turn(s), kind:s.maneuver.type, modifier:s.maneuver.modifier, point:s.maneuver.location, lanes:junctionLanes(s), along, length:s.distance};
+            if (s.via) Object.assign(step,{kind:'via',title:'Điểm dừng '+s.via,via:s.via});
             along += s.distance*scale;
             return step;
         });
@@ -141,7 +148,16 @@ const Roads = (() => {
             candidates.push({...hit,along});
         }
         if (!candidates.length) return {gap:Infinity};
-        candidates.sort((a,b)=>a.gap-b.gap);
+        // A noisy fix at a crossing must not select a perpendicular branch.
+        if (previous && travelled>Math.max(8,accuracy*2)) {
+            const bearing=heading(previous.point,p);
+            for (const c of candidates) {
+                const angle=heading(at(line,c.along-6),at(line,c.along+6));
+                const delta=Math.abs((bearing-angle+540)%360-180);
+                c.penalty=Math.min(6,delta/18);
+            }
+        }
+        candidates.sort((a,b)=>a.gap+(a.penalty||0)-b.gap-(b.penalty||0));
         const near=candidates[0];
         const competing=candidates.filter(x=>x.gap<=near.gap+Math.max(4,Math.min(10,accuracy)) &&
             Math.abs(x.along-near.along)>24);
@@ -182,6 +198,9 @@ const Roads = (() => {
                 return {off:true,uncertain:true,title:'Đang chờ tín hiệu GPS…'};
             if (previous && (previous.route!==route || now-previous.time>10000))
                 previous=directionFix=null;
+            if (previous && previewAlong==null && distance(previous.point,p)>
+                    35+accuracy+Math.max(0,now-previous.time)*.065)
+                return {off:true,uncertain:true,title:'Đang xác định lại vị trí'};
             const result=guidance(p,route,previous,accuracy,previewAlong);
             if (result.off || result.arrived || Number.isFinite(previewAlong)) return result;
             if (result.gap>Math.max(15,Math.min(28,accuracy+8)))
@@ -222,6 +241,12 @@ const Roads = (() => {
     function heading(a,b) {
         return Math.atan2((b[0]-a[0])*Math.cos(a[1]*rad),b[1]-a[1])/rad;
     }
+    function roadLimit(road,a,b) {
+        if (!road.forward && !road.backward && !road.oneway) return road.value;
+        const d=project(b,road.line).along-project(a,road.line).along;
+        if (Math.abs(d)<3 || (road.oneway && Math.sign(d)!==road.oneway)) return null;
+        return (d>0?road.forward:road.backward) || road.value;
+    }
     function limitOnRoute(route,turn,data,accuracy) {
         if (accuracy>18 || turn.ambiguous || !turn.at || turn.gap>12) return null;
         const values=new Set(), before=at(route.line,turn.along-16), after=at(route.line,turn.along+16);
@@ -230,9 +255,9 @@ const Roads = (() => {
         for (const road of data.roads) {
             if (project(turn.at,road.line).gap>7) continue;
             if ((past && project(before,road.line).gap<=7) ||
-                (turn.next>=16 && project(after,road.line).gap<=7)) values.add(road.value);
+                (turn.next>=16 && project(after,road.line).gap<=7)) values.add(roadLimit(road,before,after));
         }
-        return values.size===1 ? values.values().next().value : null;
+        return values.size===1 ? values.values().next().value || null : null;
     }
     function ahead(route,turn,data,speed,accuracy,current) {
         if (accuracy>25 || turn.ambiguous || !turn.at || turn.gap>22) return [];
@@ -241,9 +266,16 @@ const Roads = (() => {
         for (let d=10;d<Math.min(range,turn.left);d+=10) line.push(at(route.line,turn.along+d));
         line.push(at(route.line,turn.along+Math.min(range,turn.left)));
         for (const item of data.points) {
-            if (distance(item.point,turn.at)>range+16) continue;
+            if (distance(item.point,turn.at)>range+(item.school?70:16)) continue;
             const hit=project(item.point,line);
-            if (hit.gap<=(item.type==='signal'?10:15) && hit.along>3 && hit.along<=range)
+            if (item.direction) {
+                const angle=Number(item.direction);
+                const travel=heading(at(line,hit.along-6),at(line,hit.along+6));
+                // Camera direction is not necessarily the direction of travel.
+                if (item.type==='camera' || !Number.isFinite(angle) || angle<0 || angle>360 ||
+                        Math.abs((travel-angle+540)%360-180)>45) continue;
+            }
+            if (hit.gap<=(item.school?65:item.type==='signal'?10:9) && hit.along>3 && hit.along<=range)
                 found.push({...item,gap:hit.along});
         }
         // Require a sustained match along the route, not merely a crossing road.
@@ -251,7 +283,7 @@ const Roads = (() => {
             const values=line.map(()=>new Set());
             for (const road of data.roads) {
                 if (project(turn.at,road.line).gap>range+10) continue;
-                line.forEach((p,j)=>{ if (project(p,road.line).gap<7) values[j].add(road.value); });
+                line.forEach((p,j)=>{ if (project(p,road.line).gap<7) values[j].add(roadLimit(road,line[Math.max(0,j-1)],line[Math.min(j+1,line.length-1)])); });
             }
             for (let i=2;i+2<values.length;i++) {
                 if (turn.left<i*10+20) break;
@@ -276,10 +308,13 @@ const Roads = (() => {
             const t = el.tags || {};
             if (el.type === 'way') {
                 const value = limit(t.maxspeed);
-                if (!value || !el.geometry || Object.keys(t).some(k => k.startsWith('maxspeed:') &&
-                        !['maxspeed:type','maxspeed:source'].includes(k))) continue;
+                const forward=limit(t['maxspeed:forward']), backward=limit(t['maxspeed:backward']);
+                if (['forward','backward'].some(k=>'maxspeed:'+k in t && !limit(t['maxspeed:'+k]))) continue;
+                if (!(value || forward || backward) || !el.geometry || Object.keys(t).some(k => k.startsWith('maxspeed:') &&
+                        !['maxspeed:type','maxspeed:source','maxspeed:forward','maxspeed:backward'].includes(k))) continue;
                 const line = el.geometry.map(n => n && [n.lon,n.lat]);
-                if (line.length >= 2 && line.every(valid)) roads.push({line, value, name:t.name || ''});
+                if (line.length >= 2 && line.every(valid)) roads.push({line,value,forward,backward,
+                    oneway:['yes','1','true'].includes(t.oneway)?1:t.oneway==='-1'?-1:0,name:t.name || ''});
                 continue;
             }
             const p = [el.lon, el.lat];
@@ -294,13 +329,15 @@ const Roads = (() => {
             else if (t.traffic_sign) name=t.traffic_sign==='yes' ? 'Biển báo' : 'Biển báo · '+t.traffic_sign;
             else if (t.highway === 'traffic_signals') { name = 'Đèn tín hiệu'; type = 'signal'; }
             else continue;
-            points.push({point:p, type, name, id:el.id});
+            const raw=t['traffic_sign:direction'] || t.direction || t['traffic_signals:direction'];
+            points.push({point:p, type, name, id:el.id,...(raw?{direction:raw}:{})});
         }
         return {points, roads};
     }
     function nearby(p, data) {
         const items = data.points.map(item => ({...item, gap:distance(p,item.point)}));
         for (const road of data.roads) {
+            if (!road.value || road.forward || road.backward || road.oneway) continue;
             const near = project(p,road.line);
             if (near.gap <= 1200) items.push({...near, type:'limit', value:road.value,
                 name:road.value + ' km/h' + (road.name ? ' · ' + road.name : ' · Đoạn đường')});
