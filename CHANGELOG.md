@@ -3,6 +3,13 @@
 Các phiên bản được xếp từ mới đến cũ. Mã Android (`versionCode`) dùng để xác định thứ tự cập nhật khi cài APK.
 Bạn có thể đối chiếu các bản đã phát hành tại [GitHub Releases](https://github.com/JackTeacher/QUANGLN-GPS/releases).
 
+## 1.5.7 — Mã Android 21
+
+- Kiểm tra vị trí từng lượt rẽ trên tuyến, lọc bước nhảy GPS và hạn chế báo đến đích từ đường bên cạnh. Khi tính lại, kiểm tra vị trí mới nhất để tránh ghép vào chặng xa hoặc bỏ qua điểm dừng.
+- Đối chiếu số làn, hướng rẽ và thông tin làn hạn chế trên đoạn dẫn tới giao lộ. Ẩn gợi ý chọn làn khi dữ liệu không khớp, kể cả khi thu nhỏ hoặc kéo bản đồ.
+- Bổ sung hình học của 45.772 đoạn đường OSM có thẻ tốc độ trên toàn Việt Nam. Tra cứu trên máy theo chiều đi và phương tiện. Giữ dữ liệu cục bộ khi kết quả trực tuyến thiếu đoạn đường.
+- Xác định hướng tiếp cận cho 6.209 điểm cảnh báo. Lọc cảnh báo ngược chiều và hạn chế nhắc nhầm tại đường song hành. Dữ liệu có thể thiếu hoặc cũ. Luôn tuân thủ biển báo và vạch kẻ thực tế.
+
 ## 1.5.6 — Mã Android 20
 
 - Thêm **Hành trình** với tuyến đã lưu, nhật ký tự chọn, thống kê, nhắc bảo dưỡng, nhập xuất GPX và điều khiển mô phỏng. Dữ liệu cá nhân được lưu trên máy.

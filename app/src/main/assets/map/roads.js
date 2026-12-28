@@ -78,7 +78,18 @@ const Roads = (() => {
             turn.ambiguous || turn.off || turn.arrived || !(accuracy>=0 && accuracy<=10) ||
             !(turn.gap<=6 && turn.next>=10 && turn.next<=180)) return null;
         if (distance(at(route.line,turn.along+turn.next),turn.step.point)>8) return null;
-        return turn.step.lanes;
+        const {modifier,kind,lanes}=turn.step;
+        if (!['turn','fork','end of road','continue','off ramp','new name'].includes(kind)) return null;
+        const permitted=modifier==='uturn'?'↶':modifier==='straight'?'↑':
+            modifier?.includes('left')?'←↖↰':modifier?.includes('right')?'→↗↱':'';
+        if (!permitted || lanes.some(l=>l.valid && ![...l.text].some(c=>permitted.includes(c)))) return null;
+        const d=turn.along+turn.next, j=at(route.line,d);
+        const a=at(route.line,d-12), b=at(route.line,d+12);
+        if (distance(a,j)<7 || distance(j,b)<7) return null;
+        const delta=(heading(j,b)-heading(a,j)+540)%360-180;
+        if (modifier==='uturn' ? Math.abs(delta)<135 : modifier==='straight' ? Math.abs(delta)>45 :
+            Math.abs(delta)>160 || (modifier.includes('left') ? delta>=-5 : delta<=5)) return null;
+        return lanes;
     }
     function route(json) {
         const r = json.routes && json.routes[0];
@@ -119,6 +130,7 @@ const Roads = (() => {
                 const score=d+Math.abs(sums[j]-predicted)*.03;
                 if (d<=3 && score<gap) {gap=score; step.along=sums[j];}
             }
+            if (distance(at(line,step.along),step.point)>18) throw Error('disconnected maneuver');
             if (i && step.along<steps[i-1].along) throw Error('step order');
         }
         return {line,steps,distance:distanceOnMap,duration:r.duration};
@@ -183,7 +195,7 @@ const Roads = (() => {
         if (near.uncertain) return {off:true,uncertain:true,title:'Chưa xác định được nhánh đường'};
         if (near.gap>45) return {off:true,title:'Ngoài tuyến đã chọn',detail:'Tính lại từ vị trí hiện tại'};
         const left=Math.max(0,route.distance-near.along);
-        if (left<22 && distance(p,route.line[route.line.length-1])<32 && !near.ambiguous)
+        if (left<22 && accuracy<=15 && near.gap<=9 && distance(p,route.line[route.line.length-1])<24 && !near.ambiguous)
             return {arrived:true,title:'Đã đến gần đích',left};
         const index=route.steps.findIndex(s=>s.along>near.along+2);
         const next=route.steps[index<0 ? route.steps.length-1 : index];
@@ -191,22 +203,49 @@ const Roads = (() => {
         return {title:next.title,next:Math.max(0,next.along-near.along),left,along:near.along,gap:near.gap,
             at:near.point,step:next,after,ambiguous:!!near.ambiguous};
     }
+    // A late reroute can pass the latest fix again kilometres later. Only
+    // accept a unique match near the start without skipping an intermediate stop.
+    function rejoin(route,start,point,accuracy,elapsed) {
+        if (!(elapsed>=0 && elapsed<=20000 && accuracy>=0 && accuracy<=16)) return false;
+        const near=match(point,route.line,null,accuracy);
+        if (near.uncertain || near.ambiguous || !(near.gap<=Math.min(14,accuracy+6))) return false;
+        const moved=distance(start,point);
+        if (near.along>Math.min(45+elapsed*.055,45+1.8*moved)) return false;
+        return !route.steps.some(s=>s.via && s.along<near.along-6);
+    }
     function tracker() {
-        let previous=null, directionFix=null;
-        return (p,route,accuracy,now,previewAlong=null)=>{
+        let previous=null, directionFix=null, suspect=null;
+        return (p,route,accuracy,now,previewAlong=null,speed=-1)=>{
+            if (!valid(p)) return {off:true,uncertain:true,title:'Đang chờ vị trí hợp lệ'};
             if (!Number.isFinite(accuracy) || accuracy<0 || accuracy>35)
                 return {off:true,uncertain:true,title:'Đang chờ tín hiệu GPS…'};
             if (previous && (previous.route!==route || now-previous.time>10000))
-                previous=directionFix=null;
-            if (previous && previewAlong==null && distance(previous.point,p)>
-                    35+accuracy+Math.max(0,now-previous.time)*.065)
-                return {off:true,uncertain:true,title:'Đang xác định lại vị trí'};
+                previous=directionFix=suspect=null;
+            if (previous && previewAlong==null) {
+                const dt=(now-previous.time)/1000;
+                const velocity=speed>=0 && speed<300 ? Math.max(speed,previous.speed)/3.6 : null;
+                const reach=velocity==null ? 35+accuracy+65*dt :
+                    10+accuracy+previous.accuracy+(velocity+5)*dt+2*dt*dt;
+                if (dt<0 || distance(previous.point,p)>reach) {
+                    // A single teleport must not trigger a turn or arrival. Require
+                    // another good observation before re-anchoring after a jump.
+                    if (!suspect || now<=suspect.time || now-suspect.time>3500 ||
+                        distance(suspect.point,p)>12+accuracy+((velocity??45)+5)*(now-suspect.time)/1000) {
+                        suspect=accuracy<=12?{point:p,time:now}:null;
+                        return {off:true,uncertain:true,title:'Đang xác định lại vị trí'};
+                    }
+                    previous=directionFix=null;
+                }
+                suspect=null;
+            }
             const result=guidance(p,route,previous,accuracy,previewAlong);
             if (result.off || result.arrived || Number.isFinite(previewAlong)) return result;
             if (result.gap>Math.max(15,Math.min(28,accuracy+8)))
                 return {off:true,title:'Có thể đã lệch tuyến'};
+            if (result.gap>Math.max(8,accuracy+3) || accuracy>20)
+                return {...result,ambiguous:true};
             if (accuracy<=15) {
-                previous={point:p,along:result.along,route,time:now};
+                previous={point:p,along:result.along,route,time:now,speed,accuracy};
                 if (!directionFix || result.along>directionFix.along) directionFix=previous;
                 if (directionFix.along-result.along>Math.max(16,2*accuracy) &&
                         distance(directionFix.point,p)>Math.max(12,accuracy*1.5))
@@ -241,26 +280,92 @@ const Roads = (() => {
     function heading(a,b) {
         return Math.atan2((b[0]-a[0])*Math.cos(a[1]*rad),b[1]-a[1])/rad;
     }
+    // Keep unknown or restricted ways in the matching set. A nearby known
+    // limit cannot resolve a conflict with a parallel or stacked roadway.
+    function speedRoad(t,line,id,mode) {
+        const vehicle=mode==='car'?'motorcar':mode==='scooter'?'motorcycle':null;
+        const blocked={line,id,value:null};
+        const access=(vehicle && t[vehicle]) || t.motor_vehicle || t.vehicle || t.access;
+        if (access && !['yes','permissive','designated'].includes(access)) return blocked;
+        if (['access','vehicle','motor_vehicle',vehicle].some(k=>k && k+':conditional' in t)) return blocked;
+        if (t.area==='yes' || t.highway==='construction' || t.highway==='proposed') return blocked;
+        if (Object.keys(t).some(k=>(k.startsWith('maxspeed:') &&
+            !['maxspeed:type','maxspeed:source','maxspeed:forward','maxspeed:backward',
+                'maxspeed:motorcar','maxspeed:motorcycle','maxspeed:motor_vehicle'].includes(k) &&
+            !/^maxspeed:(bus|hgv|hgv_articulated|coach|advisory)(:|$)/.test(k)) ||
+            k.startsWith('oneway:') && k.endsWith(':conditional'))) return blocked;
+        const specific=(vehicle && t['maxspeed:'+vehicle]) ?? t['maxspeed:motor_vehicle'];
+        if (!vehicle && ['motorcycle','motorcar'].some(v=>t['maxspeed:'+v]!=null || t[v]==='no')) return blocked;
+        const value=limit(specific ?? t.maxspeed);
+        const forward=limit(t['maxspeed:forward']), backward=limit(t['maxspeed:backward']);
+        if ((specific!=null && (!value || forward || backward)) ||
+            ['forward','backward'].some(k=>'maxspeed:'+k in t && !limit(t['maxspeed:'+k]))) return blocked;
+        const one=(vehicle && t['oneway:'+vehicle]) || t['oneway:motor_vehicle'] || t.oneway ||
+            (t.highway==='motorway' || t.junction==='roundabout'?'yes':'no');
+        if (!['yes','1','true','-1','no','0','false'].includes(one)) return blocked;
+        return {line,id,value,forward,backward,oneway:['yes','1','true'].includes(one)?1:one==='-1'?-1:0,
+            name:t.name || '',level:[t.layer||'0',t.bridge||'no',t.tunnel||'no'].join('/')};
+    }
     function roadLimit(road,a,b) {
-        if (!road.forward && !road.backward && !road.oneway) return road.value;
         const d=project(b,road.line).along-project(a,road.line).along;
-        if (Math.abs(d)<3 || (road.oneway && Math.sign(d)!==road.oneway)) return null;
+        if (Math.abs(d)<distance(a,b)*.72 || Math.abs(d)<3 ||
+                (road.oneway && Math.sign(d)!==road.oneway)) return null;
         return (d>0?road.forward:road.backward) || road.value;
     }
-    function limitOnRoute(route,turn,data,accuracy) {
-        if (accuracy>18 || turn.ambiguous || !turn.at || turn.gap>12) return null;
-        const values=new Set(), before=at(route.line,turn.along-16), after=at(route.line,turn.along+16);
-        const previous=route.steps[route.steps.indexOf(turn.step)-1];
-        const past=previous && turn.along-previous.along>=16;
-        for (const road of data.roads) {
-            if (project(turn.at,road.line).gap>7) continue;
-            if ((past && project(before,road.line).gap<=7) ||
-                (turn.next>=16 && project(after,road.line).gap<=7)) values.add(roadLimit(road,before,after));
+    const bounds=new WeakMap();
+    function inBounds(p,line,radius) {
+        let box=bounds.get(line);
+        if (!box) {
+            box=[Infinity,Infinity,-Infinity,-Infinity];
+            for (const [x,y] of line) {
+                box[0]=Math.min(box[0],x);box[1]=Math.min(box[1],y);
+                box[2]=Math.max(box[2],x);box[3]=Math.max(box[3],y);
+            }
+            bounds.set(line,box);
         }
-        return values.size===1 ? values.values().next().value || null : null;
+        const y=radius/110000,x=y/Math.cos(p[1]*rad);
+        return p[0]>=box[0]-x && p[1]>=box[1]-y && p[0]<=box[2]+x && p[1]<=box[3]+y;
+    }
+    function alignedLimit(p,before,after,roads) {
+        const values=new Set(), levels=new Set();
+        let precise=false;
+        for (const road of roads) {
+            if (!inBounds(p,road.line,10)) continue;
+            const pos=project(p,road.line);
+            if (pos.gap>9) continue;
+            const a=before && project(before,road.line).gap<=7 ? before : p;
+            const b=after && project(after,road.line).gap<=7 ? after : p;
+            if (a===p && b===p) continue;
+            if (pos.gap<=4 && (a!==p && project(a,road.line).gap<=5 || b!==p && project(b,road.line).gap<=5))
+                precise=true;
+            values.add(roadLimit(road,a,b));
+            levels.add(road.level);
+        }
+        return precise && levels.size===1 && values.size===1 ? values.values().next().value || null : null;
+    }
+    function limitOnRoute(route,turn,data,accuracy) {
+        if (!(accuracy>=0 && accuracy<=12) || turn.ambiguous || !turn.at || turn.gap>6) return null;
+        const previous=route.steps[route.steps.indexOf(turn.step)-1];
+        const before=previous && turn.along-previous.along>=16 ? at(route.line,turn.along-16) : null;
+        const after=turn.next>=16 ? at(route.line,turn.along+16) : null;
+        return alignedLimit(turn.at,before,after,data.roads);
+    }
+    function combine(local,online,elements) {
+        const replaced=new Set(elements.filter(e=>e.type==='way' && e.id!=null).map(e=>e.id));
+        const roads=[...online.roads,...local.roads.filter(r=>!replaced.has(r.id))];
+        const points=online.points.map(p=>({...p}));
+        for (const item of local.points) {
+            const match=!item.safety && points.find(p=>p.type===item.type && distance(p.point,item.point)<3 &&
+                !(p.direction?.startsWith('approach:') && item.direction?.startsWith('approach:') &&
+                    p.direction!==item.direction));
+            if (!match) points.push(item);
+            else if (!match.direction || (['forward','backward'].includes(match.direction) &&
+                    item.direction?.startsWith('approach:'))) match.direction=item.direction;
+        }
+        return {roads,points,lanes:local.lanes};
     }
     function ahead(route,turn,data,speed,accuracy,current) {
-        if (accuracy>25 || turn.ambiguous || !turn.at || turn.gap>22) return [];
+        if (!(accuracy>=0 && accuracy<=16) || turn.ambiguous || !turn.at || turn.gap>7) return [];
         const range=Math.min(420,Math.max(100,speed/3.6*14));
         const line=[turn.at], found=[];
         for (let d=10;d<Math.min(range,turn.left);d+=10) line.push(at(route.line,turn.along+d));
@@ -268,29 +373,29 @@ const Roads = (() => {
         for (const item of data.points) {
             if (distance(item.point,turn.at)>range+(item.school?70:16)) continue;
             const hit=project(item.point,line);
-            if (item.direction) {
-                const angle=Number(item.direction);
-                const travel=heading(at(line,hit.along-6),at(line,hit.along+6));
-                // Camera direction is not necessarily the direction of travel.
-                if (item.type==='camera' || !Number.isFinite(angle) || angle<0 || angle>360 ||
-                        Math.abs((travel-angle+540)%360-180)>45) continue;
+            if (item.direction!=null && item.direction!=='' && item.direction!=='both') {
+                // Only an incoming bearing derived from the parent way is usable.
+                // A compass tag might describe which way a sign or camera faces.
+                const angle=/^approach:(\d{1,3})$/.exec(item.direction);
+                const start=at(line,hit.along-14), end=at(line,hit.along);
+                if (item.type==='camera' || !angle || Number(angle[1])>=360 || distance(start,end)<3 ||
+                    Math.abs((heading(start,end)-Number(angle[1])+540)%360-180)>35) continue;
             }
-            if (hit.gap<=(item.school?65:item.type==='signal'?10:9) && hit.along>3 && hit.along<=range)
+            if (hit.gap<=(item.school?65:item.type==='signal'?8:6) && hit.along>3 && hit.along<=range &&
+                    (item.school || hit.along<Math.min(range,turn.left)-1 || hit.gap<=2))
                 found.push({...item,gap:hit.along});
         }
         // Require a sustained match along the route, not merely a crossing road.
-        if (accuracy<=18 && (route.mode==='car' || route.mode==='scooter')) {
-            const values=line.map(()=>new Set());
-            for (const road of data.roads) {
-                if (project(turn.at,road.line).gap>range+10) continue;
-                line.forEach((p,j)=>{ if (project(p,road.line).gap<7) values[j].add(roadLimit(road,line[Math.max(0,j-1)],line[Math.min(j+1,line.length-1)])); });
-            }
-            for (let i=2;i+2<values.length;i++) {
-                if (turn.left<i*10+20) break;
-                const v=values[i].values().next().value;
-                if (v && v!==current && values.slice(i,i+3).every(s=>s.size===1 && s.has(v))) {
-                    found.push({type:'limit',value:v,gap:i*10,name:'Sắp tới · '+v+' km/h',
-                        point:line[i]});
+        if (accuracy<=12 && (route.mode==='car' || route.mode==='scooter')) {
+            const roads=data.roads.filter(r=>inBounds(turn.at,r.line,range+10));
+            let previous=current, streak=0;
+            for (let i=1;i+1<line.length;i++) {
+                const v=alignedLimit(line[i],line[i-1],line[i+1],roads);
+                streak=v && v===previous ? streak+1 : 1;
+                previous=v;
+                if (streak>=3 && v!==current && i>=4) {
+                    found.push({type:'limit',value:v,gap:(i-2)*10,name:'Sắp tới · '+v+' km/h',
+                        point:line[i-2]});
                     break;
                 }
             }
@@ -301,20 +406,17 @@ const Roads = (() => {
         const n = /^\d{1,3}$/.test(value) ? Number(value) : 0;
         return n >= 5 && n <= 160 ? n : null;
     }
-    function parseAlerts(json) {
+    function parseAlerts(json,mode) {
         if (!Array.isArray(json.elements) || json.remark) throw new Error('data');
         const points = [], roads = [];
         for (const el of json.elements) {
             const t = el.tags || {};
             if (el.type === 'way') {
-                const value = limit(t.maxspeed);
-                const forward=limit(t['maxspeed:forward']), backward=limit(t['maxspeed:backward']);
-                if (['forward','backward'].some(k=>'maxspeed:'+k in t && !limit(t['maxspeed:'+k]))) continue;
-                if (!(value || forward || backward) || !el.geometry || Object.keys(t).some(k => k.startsWith('maxspeed:') &&
-                        !['maxspeed:type','maxspeed:source','maxspeed:forward','maxspeed:backward'].includes(k))) continue;
-                const line = el.geometry.map(n => n && [n.lon,n.lat]);
-                if (line.length >= 2 && line.every(valid)) roads.push({line,value,forward,backward,
-                    oneway:['yes','1','true'].includes(t.oneway)?1:t.oneway==='-1'?-1:0,name:t.name || ''});
+                const line=el.geometry?.map(n=>n && [n.lon,n.lat]);
+                if (line?.length>=2 && line.every(valid)) {
+                    const road=speedRoad(t,line,el.id,mode);
+                    if (road.value || road.forward || road.backward || el.id!=null) roads.push(road);
+                }
                 continue;
             }
             const p = [el.lon, el.lat];
@@ -329,7 +431,7 @@ const Roads = (() => {
             else if (t.traffic_sign) name=t.traffic_sign==='yes' ? 'Biển báo' : 'Biển báo · '+t.traffic_sign;
             else if (t.highway === 'traffic_signals') { name = 'Đèn tín hiệu'; type = 'signal'; }
             else continue;
-            const raw=t['traffic_sign:direction'] || t.direction || t['traffic_signals:direction'];
+            const raw=t['traffic_sign:direction'] || t.direction || t['traffic_signals:direction'] || t['camera:direction'];
             points.push({point:p, type, name, id:el.id,...(raw?{direction:raw}:{})});
         }
         return {points, roads};
@@ -356,6 +458,6 @@ const Roads = (() => {
         const candidates = items.filter(i => i.type === 'limit' && i.gap < 15);
         return candidates.length && candidates.every(i => i.value === candidates[0].value) ? candidates[0].value : null;
     }
-    return {valid, distance, project, route, guidance, tracker, approachingLanes, at, heading, ahead, limitOnRoute, parseAlerts, nearby, speedLimit};
+    return {valid, distance, project, route, guidance, tracker, rejoin, approachingLanes, at, heading, ahead, inBounds, speedRoad, alignedLimit, combine, limitOnRoute, parseAlerts, nearby, speedLimit};
 })();
 if (typeof module !== 'undefined') module.exports = Roads;

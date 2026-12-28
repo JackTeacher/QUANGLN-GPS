@@ -90,13 +90,30 @@ def lanes(t):
     return [n, f, b, turns('forward', f), turns('backward', b), int(t.get('lane_markings')=='no')]
 
 
-def structure(t):
+def structure(t, info):
     extra = {}
     for k in ('bridge', 'tunnel', 'layer'):
         if t.get(k) not in (None, 'no', '0'):
             extra[k] = t[k]
     for key in ('motor_vehicle', 'motorcar', 'motorcycle', 'access', 'vehicle'):
         if t.get(key) not in (None, 'yes', 'permissive') or key+':conditional' in t:
+            extra['restricted'] = True
+    # A lane count alone cannot describe shared, reversible or dedicated lanes.
+    if t.get('oneway') not in (None, 'yes', 'true', '1', 'no', '0', 'false', '-1'):
+        extra['restricted'] = True
+    for k,v in t:
+        if ('both_ways' in k or k.startswith(('lanes:bus','lanes:psv','lanes:hov','lanes:reversible',
+                'lanes:motorcycle','oneway:conditional','oneway:motorcar','oneway:motor_vehicle'))
+                or (':lanes' in k and (not k.startswith(('turn:lanes','width:lanes','destination:lanes'))
+                                        or 'conditional' in k))):
+            extra['restricted'] = True
+    n,f,b,*_ = info
+    for k,count in [('lanes:forward',f), ('lanes:backward',b)]:
+        if k in t and t[k] != str(count):
+            extra['restricted'] = True
+    for suffix,count in [(':forward',f),(':backward',b),('',n)]:
+        turns = t.get('turn:lanes'+suffix)
+        if turns and (len(turns.split('|')) != count or (not suffix and f != n and b != n)):
             extra['restricted'] = True
     return [extra] if extra else []
 
@@ -133,7 +150,7 @@ def build(file):
                 data = [a,b]
                 for j in range(start+1,i+1):
                     data.extend([pts[j][k]-pts[j-1][k] for k in (0,1)])
-                put('r', (x+a)//2, (y+b)//2, [*info,name,data,*structure(t)])
+                put('r', (x+a)//2, (y+b)//2, [*info,name,data,*structure(t,info)])
                 start = i
             continue
         if not (obj.is_node() or obj.is_area()):

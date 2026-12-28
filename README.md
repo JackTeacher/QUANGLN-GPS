@@ -8,6 +8,7 @@
 
 | Phiên bản | Mã Android | Trạng thái |
 | --- | --- | --- |
+| 1.5.7 | 21 | Đối chiếu tuyến, làn trước giao lộ và giới hạn tốc độ trên máy |
 | 1.5.6 | 20 | Hành trình, dẫn đường nhiều điểm và ngoại tuyến thử nghiệm |
 | 1.5.5 | 19 | Tự hiện thông báo bản mới khi mở ứng dụng |
 | 1.5.4 | 18 | Theo dõi đúng chặng và kiểm tra làn trước lượt rẽ |
@@ -25,6 +26,14 @@
 | [1.0.0](https://github.com/JackTeacher/QUANGLN-GPS/releases/tag/v1.0.0) | 6 | Bản OTA đầu tiên trên GitHub |
 
 Nhánh `main` có thể có tính năng mới hơn APK công khai. Các bản trước 1.0.2 chưa có lịch sử mã nguồn trong kho này.
+
+## Độ chính xác khi dẫn đường từ bản 1.5.7
+
+- Ứng dụng kiểm tra hình học từng lượt rẽ và độ dịch chuyển giữa các lần định vị. Một lần GPS nhảy xa cần được xác nhận lại. Nếu tuyến tính lại về muộn, ứng dụng kiểm tra vị trí hiện tại trên phần đầu tuyến mới và các điểm dừng còn lại.
+- Bảng **Làn theo tuyến** đối chiếu thêm mũi tên theo chiều đi sát giao lộ, hình dạng lượt rẽ và số làn dọc đoạn tiếp cận. Bảng có thể ẩn khi các nhánh sát nhau, đường có điều kiện hoặc thiếu thông tin. Thu nhỏ bản đồ không làm mất dữ liệu đối chiếu. GPS không xác định xe đang ở làn nào.
+- Khi có tuyến ô tô hoặc xe máy, ứng dụng chỉ so sánh tốc độ khi sai số GPS tối đa 12 m, khoảng cách tới tuyến tối đa 6 m và đoạn có giới hạn khớp với tuyến. Khi chỉ bật cảnh báo, ứng dụng cần thêm các vị trí gần đây để xác định chiều di chuyển. Nếu giới hạn phụ thuộc giờ, làn hoặc chưa xác định được chiều áp dụng, hãy xem biển báo tại chỗ.
+- Dữ liệu theo ô trong [vn](app/src/main/assets/map/vn) từ cùng bản trích xuất Geofabrik Việt Nam ngày 25/12/2026, © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL 1.0. Chỉ mục `speeds.json` liệt kê 148 tệp `s` chứa 69.381 phần hình học từ 45.772 đường OSM có thẻ tốc độ. Một phần có thể được lập chỉ mục ở nhiều ô. Xem quy ước [giới hạn theo chiều đường](https://wiki.openstreetmap.org/wiki/Key:maxspeed) và [hướng đèn tín hiệu](https://wiki.openstreetmap.org/wiki/Key:traffic_signals:direction). Hướng tiếp cận được tính từ thứ tự các nút trên đường cho 6.209 điểm, gồm 4.966 đèn tín hiệu. Ứng dụng không đo trạng thái đèn hay ùn tắc trực tiếp.
+- Để tạo lại với Python và osmium, chạy lần lượt `python tools/build_vietnam.py vietnam-latest.osm.pbf`, `python tools/build_speed.py vietnam-latest.osm.pbf`, `python tools/build_traffic.py vietnam-latest.osm.pbf` và `python tools/package_map.py`. Chạy `node tests/accuracy.test.js` để kiểm tra dữ liệu và các tình huống mô phỏng. Mẫu 10 khu vực dùng để kiểm tra kỹ thuật, không đo tỷ lệ bao phủ toàn quốc.
 
 ## Hành trình từ bản 1.5.6
 
@@ -161,7 +170,7 @@ Ba tệp `houses.json`, `places.json`, `signs.json` trong [assets/map](app/src/m
 
 Tệp [towers.json](app/src/main/assets/map/towers.json) là dữ liệu phái sinh từ cùng bản trích xuất Geofabrik, © OpenStreetMap contributors, [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Có 2.437 bản ghi công trình hoặc phần công trình có tên trong tệp Việt Nam, lọc theo chiều cao từ 24 m hoặc ít nhất 8 tầng. Mỗi dòng lưu tên, kinh độ và vĩ độ nhân một triệu, chiều cao tính bằng mét và số tầng. Giá trị 0 biểu thị thiếu số liệu. Tên [Landmark 81](https://vincom.com.vn/vincom-center-landmark-81/gioi-thieu) được bổ sung cho bản ghi Vincom Center tương ứng. Khi căn khung hình, ứng dụng ước tính 3 m mỗi tầng nếu thiếu chiều cao.
 
-Tệp [traffic.json](app/src/main/assets/map/traffic.json) là dữ liệu phái sinh từ [Geofabrik Việt Nam](https://download.geofabrik.de/asia/vietnam.html) ngày 25/12/2026, © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Tệp có 152.265 bản ghi, trong đó có 10.999 điểm đại diện trường học, gồm 11.279 điểm đèn tín hiệu, 47 camera tốc độ và 18 camera giao thông. Mỗi ô rộng 0,05 độ lưu loại, kinh độ và vĩ độ nhân một triệu cùng thông tin bổ sung nếu có. Dữ liệu lớp giao thông được đọc từ APK khi mở 4D hoặc 5D.
+Tệp [traffic.json](app/src/main/assets/map/traffic.json) là dữ liệu phái sinh từ [Geofabrik Việt Nam](https://download.geofabrik.de/asia/vietnam.html) ngày 25/12/2026, © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Tệp có 152.266 bản ghi, trong đó có 10.999 điểm đại diện trường học, 11.280 điểm đèn tín hiệu, 47 camera tốc độ và 18 camera giao thông. Mỗi ô rộng 0,05 độ lưu loại, kinh độ và vĩ độ nhân một triệu cùng thông tin bổ sung nếu có. Dữ liệu lớp giao thông được đọc từ APK khi mở 4D hoặc 5D.
 
 Thư mục [vn](app/src/main/assets/map/vn) là cơ sở dữ liệu phái sinh từ [Geofabrik Việt Nam](https://download.geofabrik.de/asia/vietnam.html) ngày 25/12/2026, © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Tệp bắt đầu bằng `p` chứa 85.041 bản ghi địa điểm. Tệp bắt đầu bằng `r` chứa 96.290 phần hình học từ 69.477 đoạn đường OSM có dữ liệu làn. Một đường có thể gồm nhiều đoạn. Các tệp chia theo ô 0,5 độ và lập chỉ mục theo ô 0,02 độ. Tọa độ lưu bằng phần triệu độ, các đỉnh tiếp theo lưu chênh lệch so với đỉnh trước. Xem [số làn](https://wiki.openstreetmap.org/wiki/Key:lanes) và [hướng rẽ từng làn](https://wiki.openstreetmap.org/wiki/Key:turn:lanes). Chạy `python tools/build_vietnam.py vietnam-latest.osm.pbf` để tạo lại và `node tests/vietnam.test.js` để kiểm tra.
 

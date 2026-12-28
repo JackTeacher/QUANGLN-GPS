@@ -19,3 +19,4 @@ signing.properties
 .kotlin/
 .cxx/
 captures/
+__pycache__/

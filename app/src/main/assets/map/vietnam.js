@@ -59,7 +59,7 @@ const Vietnam = (()=>{
     };
 
     // 0.5° packs, 0.02° cells. A bounded cache keeps WebView memory independent of trip length.
-    function repository(read) {
+    function repository(read,indexPath='vn/index.json') {
         const cache=new Map();
         let index;
         function load(key) {
@@ -70,7 +70,7 @@ const Vietnam = (()=>{
             return promise;
         }
         return async (type,point,radius)=>{
-            if (!index) index=read('vn/index.json').then(list=>new Set(list)).catch(err=>{index=null;throw err;});
+            if (!index) index=read(indexPath).then(list=>new Set(list)).catch(err=>{index=null;throw err;});
             const keys=await index;
             const cells=new Map();
             const lat=radius/110000,lon=lat/Math.cos(point[1]*Math.PI/180);
@@ -89,12 +89,26 @@ const Vietnam = (()=>{
             return rows;
         };
     }
-    const lookup=repository(async path=>{
+    async function readTile(path) {
         if(typeof Packs!=='undefined') return Packs.read(path);
         const response=await fetch(path);
         if (!response.ok) throw Error(path);
         return response.json();
-    });
+    }
+    const lookup=repository(readTile);
+    const speedLookup=repository(readTile,'vn/speeds.json');
+    async function speeds(center,mode,read=speedLookup) {
+        const rows=await read('s',center,2000);
+        const result=[], seen=new Set();
+        for (const [id,t,data] of rows) {
+            const key=id+':'+data[0]+','+data[1];
+            if (seen.has(key)) continue;
+            seen.add(key);
+            const line=decode(data);
+            if (geo.project(center,line).gap<=1200) result.push(geo.speedRoad(t,line,id,mode));
+        }
+        return result;
+    }
     async function places(center,radius,kind='',read=lookup) {
         const rows=await read('p',center,radius);
         const items=[];
@@ -171,6 +185,7 @@ const Vietnam = (()=>{
         const a=geo.at(line,turn.along-9),b=geo.at(line,turn.along+9);
         const matches=[];
         for (const road of roads) {
+            if (!geo.inBounds(turn.at,road.line,11)) continue;
             const pos=geo.project(turn.at,road.line);
             if (pos.gap>10) continue;
             if (pos.gap<=7 && (road.meta?.bridge || road.meta?.tunnel || road.meta?.layer)) return null;
@@ -191,9 +206,25 @@ const Vietnam = (()=>{
     }
     function agrees(hint,lanes) {
         if (!hint || !lanes || hint.unmarked || hint.total || hint.count!==lanes.length) return false;
-        return hint.arrows.every((text,i)=>text==='·' ||
+        if (hint.arrows.length!==lanes.length || hint.arrows.includes('·')) return false;
+        return hint.arrows.every((text,i)=>
             [...text].sort().join('')===[...lanes[i].text].sort().join(''));
     }
-    return {sections,names,icons,colors,hint,agrees,repository,lookup,places,segments,laneShapes,laneInfo,arrows};
+    // Verify the approach itself even when the camera is panned or zoomed out.
+    // Keep the current road summary separate from the upcoming turn lanes.
+    function confirms(roads,turn,line,lanes,current) {
+        if (!lanes || !current || current.total || current.unmarked || current.count!==lanes.length ||
+                turn.next<10 || turn.next>180) return false;
+        if (current.arrows.length && !agrees(current,lanes)) return false;
+        const junction=turn.along+turn.next;
+        for (let back=12;back<turn.next;back+=18) {
+            const along=junction-back;
+            const sample=hint(roads,{...turn,at:geo.at(line,along),along,next:back},line);
+            if (!sample || sample.total || sample.unmarked || sample.count!==lanes.length ||
+                ((back===12 || sample.arrows.length) && !agrees(sample,lanes))) return false;
+        }
+        return turn.next>12 || agrees(current,lanes);
+    }
+    return {sections,names,icons,colors,hint,agrees,confirms,speeds,decode,repository,lookup,places,segments,laneShapes,laneInfo,arrows};
 })();
 if (typeof module!=='undefined') module.exports=Vietnam;

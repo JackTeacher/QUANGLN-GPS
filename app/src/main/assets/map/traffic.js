@@ -53,12 +53,12 @@ const Traffic=(()=>{
         const [lon,lat]=center, scale=Math.cos(lat*Math.PI/180);
         const result=[];
         for (let x=coord(lon)-1;x<=coord(lon)+1;x++) for (let y=coord(lat)-1;y<=coord(lat)+1;y++) {
-            for (const [kind,a,b,value] of data[x+','+y] || []) {
+            for (const [kind,a,b,value,direction] of data[x+','+y] || []) {
                 const [group,min,rank]=kinds[kind];
                 if (!options[group] || zoom<min) continue;
                 const point=[a/1e6,b/1e6];
                 const distance=111320*Math.hypot((point[0]-lon)*scale,point[1]-lat);
-                if (distance<=radius) result.push({point,kind,value,rank,distance});
+                if (distance<=radius) result.push({point,kind,value,rank,distance,direction});
             }
         }
         return result.sort((a,b)=>a.rank-b.rank || a.distance-b.distance);

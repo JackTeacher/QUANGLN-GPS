@@ -984,7 +984,7 @@ async function alongRoute(kind) {
 let passed=0;
 async function recalculate() {
     if(!tracking || !route || previewing || rerouting || !fix || fix.accuracy>16) return;
-    const current=route,controller=refreshRoute=new AbortController();
+    const current=route,controller=refreshRoute=new AbortController(),sent=performance.now();
     const start={name:'Vị trí hiện tại',point:fix.point};
     const via=(current.stops||[]).slice(passed);
     rerouting=true;
@@ -994,13 +994,13 @@ async function recalculate() {
         const list=await routesFor(start,via,current.mode,effectivePriority(),controller,()=>{},current.provider==='Ngoại tuyến');
         if(controller.signal.aborted || current!==route || !tracking || !fix?.turn?.off || fix.turn.uncertain || fix.accuracy>16) return;
         const chosen=list.find(r=>r.startGap<=35 && r.endGap<=Math.max(40,current.endGap+10) &&
-            Roads.project(fix.point,r.line).gap<=25);
+            Roads.rejoin(r,start.point,fix.point,fix.accuracy,performance.now()-sent));
         if(!chosen) throw Error('bad snap');
         alternatives=list;origin=start;route=chosen;stops=via;passed=0;
         routeStatus='Tính lại · '+route.provider;
         spoken.clear();matchRoute=Roads.tracker();
         atlas.route(route.line,false);render();
-        fix.turn=matchRoute(fix.point,route,fix.accuracy,performance.now());
+        fix.turn=matchRoute(fix.point,route,fix.accuracy,performance.now(),null,fix.speed);
         rerouting=false;guide(fix);toast('Đã đổi tuyến · '+km(route.distance));
     } catch(_) {
         if(!controller.signal.aborted && current===route) toast('Chưa tìm được đường mới. Vẫn hiển thị tuyến cũ.',5500);
@@ -1109,62 +1109,60 @@ function drawBadges(items) {
     atlas.badges(visible);
 }
 let survey;
-async function localAlerts(p) {
-    survey=survey || await Packs.read('traffic.json');
-    const points=Traffic.around(survey,p,20,Traffic.defaults,1200)
+async function localAlerts(p,mode) {
+    const [traffic,roads,lanes]=await Promise.allSettled([
+        survey || Packs.read('traffic.json'),
+        Vietnam.speeds(p,mode),
+        Vietnam.lookup('r',p,2500).then(rows=>Vietnam.segments(rows,p,1100))
+    ]);
+    if (traffic.status==='rejected' && roads.status==='rejected') throw Error('local data');
+    survey=traffic.value;
+    const points=Traffic.around(survey || {},p,20,Traffic.defaults,1200)
         .filter(i=>['camera','signal','sign','safety'].includes(Traffic.kinds[i.kind][0]) || i.kind==='limit')
         .map(i=>({school:i.kind==='school',safety:Traffic.kinds[i.kind][0]==='safety',type:['camera','signal'].includes(Traffic.kinds[i.kind][0])?Traffic.kinds[i.kind][0]:'sign',
-            point:i.point,name:Traffic.describe(i.kind,i.value)[0],id:i.kind+i.point.join(',')}));
-    return {points,roads:[]};
+            point:i.point,direction:i.direction,name:Traffic.describe(i.kind,i.value)[0],id:i.kind+i.point.join(',')}));
+    const local={points,roads:roads.value || [],lanes:lanes.value || []};
+    if (City.inside(p)) {
+        try {
+            signs=signs || await asset('signs');
+            const city=City.alerts(signs,p);
+            // The old city speed layer does not contain vehicle or direction tags.
+            return Roads.combine(local,{points:city.points,roads:[]},[]);
+        } catch (_) { /* The nationwide survey remains available. */ }
+    }
+    return local;
 }
 let alertCenter, lastFetch = 0, loadedAt = 0, loadingAlerts=false, alertFailure=false;
 async function loadAlerts(p) {
-    const id=++alertRequest;
+    const id=++alertRequest, mode=route?.mode;
     lastFetch=Date.now(); loadingAlerts=true; alertFailure=false;
-    let landmarks=[];
-    {
-        try {
-            const city=City.inside(p);
-            if(city) signs=signs || await asset('signs');
-            const nearby=await localAlerts(p);
-            landmarks=nearby.points.filter(i=>i.safety);
-            const local=city ? City.alerts(signs,p):nearby;
-            if(city) local.points.push(...landmarks);
-            if (id!==alertRequest) return;
-            alerts=local;
-            alertCenter=p; loadedAt=Date.now();
-            const items=Roads.nearby(p,alerts);
-            drawBadges(items);
-            notice='Dữ liệu trên máy · © OpenStreetMap';
-            if (tracking && fix) guide(fix);
-            if (screen==='alerts') render();
-            if (previewing || Packs.offline || !navigator.onLine) { loadingAlerts=false; return; }
-        } catch (_) { /* Try the network source below. */ }
+    let local;
+    function show(data,source) {
+        alerts={...data,mode};
+        alertCenter=p; loadedAt=Date.now();
+        notice=source+' · © OpenStreetMap';
+        if (!tracking || !route) drawBadges(Roads.nearby(p,alerts));
+        if (tracking && fix) guide(fix);
+        if (screen==='alerts') render();
     }
-    if (previewing || Packs.offline || !navigator.onLine) { loadingAlerts=false; return; }
-    const area='(around:1200,'+p[1].toFixed(5)+','+p[0].toFixed(5)+')';
-    const body='(node'+area+'[highway~"^(stop|give_way|speed_camera)$"];node'+area+
-        '[traffic_sign];node'+area+'[enforcement~"^(maxspeed|traffic_signals)$"];);out body 300;'+
-        'way'+area+'[highway][~"^maxspeed(:forward|:backward)?$"~"."];out geom 400;node'+area+'[highway=traffic_signals];out body 220;';
     try {
+        local=await localAlerts(p,mode).catch(()=>null);
+        if (id!==alertRequest) return;
+        if (local) show(local,'Dữ liệu trên máy');
+        if (previewing || Packs.offline || !navigator.onLine) {
+            if (!local) throw Error('offline');
+            return;
+        }
+        const area='(around:1200,'+p[1].toFixed(5)+','+p[0].toFixed(5)+')';
+        const body='(node'+area+'[highway~"^(stop|give_way|speed_camera)$"];node'+area+
+            '[traffic_sign];node'+area+'[enforcement~"^(maxspeed|traffic_signals)$"];);out body 300;'+
+            'way'+area+'[highway][~"^maxspeed(:.*)?$"~"."];out geom 400;node'+area+'[highway=traffic_signals];out body 220;';
         const data=await request(overpass(body),new AbortController());
         if (id!==alertRequest) return;
-        alerts=Roads.parseAlerts(data);
-        alerts.points.push(...landmarks);
-        alertCenter=p; loadedAt=Date.now();
-        const items=Roads.nearby(p,alerts);
-        notice=items.length ? 'Dữ liệu tham khảo · Trong 1,2 km' : 'Chưa có dữ liệu trong 1,2 km';
-        drawBadges(items);
+        const online=Roads.parseAlerts(data,mode);
+        show(local?Roads.combine(local,online,data.elements):online,'Dữ liệu tham khảo · Trong 1,2 km');
     } catch (_) {
-        if (id!==alertRequest) return;
-        if (alerts && Roads.distance(alertCenter,p)<550) return;
-        try {
-            const local=await localAlerts(p);
-            if(id!==alertRequest) return;
-            alerts=local;alertCenter=p;loadedAt=Date.now();
-            notice='Dữ liệu trên máy · © OpenStreetMap';
-            drawBadges(Roads.nearby(p,alerts));return;
-        } catch(_) {if(id!==alertRequest) return;}
+        if (id!==alertRequest || local) return;
         alertFailure=true; alerts=null;
         notice='Không tải được dữ liệu · Thử lại';
         drawBadges([]);
@@ -1172,7 +1170,7 @@ async function loadAlerts(p) {
         if (id===alertRequest) {
             loadingAlerts=false;
             if (screen==='alerts') render();
-            if (tracking && fix) guide(fix);
+            if (tracking && fix && alertFailure) guide(fix);
             if (!$('shade').hidden && $('heading').textContent==='Cảnh báo gần đây') alertList();
         }
     }
@@ -1245,7 +1243,8 @@ function stopGPS() {
     refreshRoute?.abort();refreshRoute=null;rerouting=false;
     recover=Journey.deviation();spoken.clear();passed=0;replay=null;
     if (tracking || pendingFix) PointPicker.action('stop');
-    tracking=false; pendingFix=null; fix=null;
+    tracking=false; pendingFix=null; fix=null; trail=[];
+    alertRequest++; loadingAlerts=false;
     matchRoute=Roads.tracker();
     clearInterval(previewTimer); simFollowing=previewing=false;
     cancelAnimationFrame(motion); markerPoint=null; following=true;
@@ -1276,7 +1275,7 @@ window.locationFailed = text => {
     else { stopGPS(); render(); }
     toast(text,5500);
 };
-let matchRoute=Roads.tracker();
+let matchRoute=Roads.tracker(), trail=[];
 window.deviceFix = (lat,lon,speed,accuracy,previewAlong=null) => {
     if (!pendingFix && !tracking) return;
     const point=[lon,lat];
@@ -1293,8 +1292,18 @@ window.deviceFix = (lat,lon,speed,accuracy,previewAlong=null) => {
     }
     tracking=true;
     if (!Number.isFinite(accuracy) || accuracy<0) accuracy=999;
-    const turn=route && matchRoute(point,route,accuracy,performance.now(),previewAlong);
-    fix={point,speed,accuracy,turn};
+    const now=performance.now();
+    const turn=route && matchRoute(point,route,accuracy,now,previewAlong,speed);
+    let before;
+    if (!route && accuracy<=10 && speed>=3) {
+        trail=trail.filter(f=>now-f.time<6500);
+        before=trail.find(f=>{
+            const d=Roads.distance(f.point,point);
+            return d>=Math.max(14,2*accuracy) && d<=Math.min(50,10+(speed/3.6+4)*(now-f.time)/1000);
+        })?.point;
+        trail.push({point,time:now});
+    } else trail=[];
+    fix={point,speed,accuracy,turn,before};
     if(!previewing) {
         if(refreshRoute && (!turn?.off || turn.uncertain)) {refreshRoute.abort();refreshRoute=null;rerouting=false;}
         if(turn?.off && turn.uncertain && audioMode==='voice') PointPicker.action('silence');
@@ -1318,8 +1327,8 @@ window.deviceFix = (lat,lon,speed,accuracy,previewAlong=null) => {
     glide(target,turn);
     clearTimeout(staleTimer);
     staleTimer=setTimeout(()=>{ if (tracking) {fix.speed=-1; fix.accuracy=999; guide(fix);} },6000);
-    if (!loadingAlerts && (!alerts || Roads.distance(alertCenter,point)>650 || Date.now()-loadedAt>180000)
-        && (mode==='follow' || Date.now()-lastFetch>25000)) loadAlerts(point);
+    if (!loadingAlerts && (!alerts || alerts.mode!==route?.mode || Roads.distance(alertCenter,point)>650 || Date.now()-loadedAt>180000)
+        && (mode==='follow' || previewing || Date.now()-lastFetch>(alertFailure?25000:4000))) loadAlerts(point);
     guide(fix);
 };
 let vehicleAngle=0;
@@ -1450,13 +1459,13 @@ function updateEta(turn,weak) {
     meter.hidden=!known;
     if (known) meter.firstChild.style.width=Math.max(0,Math.min(100,100*(1-left/route.distance)))+'%';
 }
-function guide({point,speed,accuracy,turn}) {
+function guide({point,speed,accuracy,turn,before}) {
     const card=$('guide'), weak=accuracy>35;
     card.hidden=false;
-    const fresh=alerts && Roads.distance(alertCenter,point)<1150;
-    const data=fresh ? Roads.nearby(point,alerts) : [];
+    const fresh=alerts && alerts.mode===route?.mode && Roads.distance(alertCenter,point)<780;
+    const data=fresh && !route ? Roads.nearby(point,alerts) : [];
     const motor=!route || Trips.motor(route.mode);
-    const limit=motor && fresh ? (route ? Roads.limitOnRoute(route,turn,alerts,accuracy) : Roads.speedLimit(data,accuracy)) : null;
+    const limit=motor && fresh ? (route ? Roads.limitOnRoute(route,turn,alerts,accuracy) : before && accuracy<=10 ? Roads.alignedLimit(point,before,null,alerts.roads) : null) : null;
     const reading=monitor.update({speed,limit,accuracy,preview:previewing,sound:audioMode,now:performance.now()});
     const fast=reading.over>0;
     const speedBox=element('div','speed'+(fast?' fast':''),reading.value==null?'—':reading.value);
@@ -1475,9 +1484,10 @@ function guide({point,speed,accuracy,turn}) {
     if (good && turn.after && !turn.ambiguous) parts.push(pair('then',element('span','','Sau đó'),icon(arrow(turn.after)),
         element('b','ellipsis',turn.after.title)));
     if (good && motor && accuracy<=10 && atlas.local.lanesEnabled()) {
-        const hint=atlas.local.hint(turn,route.line);
+        const segments=fresh ? alerts.lanes || [] : [];
+        const hint=Vietnam.hint(segments,turn,route.line);
         const lanes=Roads.approachingLanes(route,turn,accuracy);
-        if (Vietnam.agrees(hint,lanes)) {
+        if (Vietnam.confirms(segments,turn,route.line,lanes,hint)) {
             const board=element('div','junctionLanes');
             board.append(element('span','','Làn theo tuyến · '+km(turn.next)));
             const strip=element('div','laneOptions');
@@ -1502,7 +1512,7 @@ function guide({point,speed,accuracy,turn}) {
     let near=[];
     if (!weak && fresh && accuracy<=25) {
         if (route && good) near=Roads.ahead(route,turn,alerts,speed,accuracy,limit);
-        else if (!route) near=data.filter(i=>i.type!=='limit' && i.gap<(i.type==='camera'?400:160));
+        else if (!route) near=data.filter(i=>i.type!=='limit' && !i.direction && i.gap<(i.type==='camera'?400:160));
     }
     const first=near.find(i=>i.type!=='signal') || near[0];
     const stop=element('div','hazard'+(fast?' over':first?' warning':''));
@@ -1524,7 +1534,7 @@ function guide({point,speed,accuracy,turn}) {
         if(call) {spoken.add(call.key);PointPicker.action('guide:'+call.text);lastSound=Date.now();}
     }
     if (!fast && audioMode!=='mute' && !previewing && !weak && first && (first.type!=='signal' || route && speed>10 && first.gap<100)) {
-        const alarm=first.type+':'+(first.id || first.name);
+        const alarm=first.type+':'+(first.type==='limit'?first.value+':'+first.point.map(n=>n.toFixed(3)).join(','):first.point.map(n=>n.toFixed(5)).join(','));
         const now=Date.now();
         if (now-lastSound>4500 && now-(warned.get(alarm) || 0)>90000) {
             lastSound=now; warned.set(alarm,now);

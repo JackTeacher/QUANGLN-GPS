@@ -60,7 +60,7 @@ const Packs=(()=>{
         const list=[];
         for(let a=Math.floor((x-.12)*2);a<=Math.floor((x+.12)*2);a++)
             for(let b=Math.floor((y-.12)*2);b<=Math.floor((y+.12)*2);b++)
-                for(const type of ['p','r']) {
+                for(const type of ['p','r','s']) {
                     const key='vn/'+type+a+'_'+b+'.json';
                     if(files[key]) list.push(key);
                 }
