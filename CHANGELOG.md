@@ -3,6 +3,13 @@
 Các phiên bản được xếp từ mới đến cũ. Mã Android (`versionCode`) dùng để xác định thứ tự cập nhật khi cài APK.
 Bạn có thể đối chiếu các bản đã phát hành tại [GitHub Releases](https://github.com/JackTeacher/QUANGLN-GPS/releases).
 
+## 1.6.3 — Mã Android 27
+
+- Tính đường ô tô và xe máy trên máy, hỗ trợ điểm dừng và tính lại tuyến. Dùng dữ liệu OpenStreetMap Việt Nam về chiều đi, quyền đi theo phương tiện và hạn chế rẽ. Tự thử khi mất mạng hoặc bật Tính đường trên máy trong Chỉ đường.
+- Đối chiếu mã đường với tốc độ và các điểm cảnh báo đã liên kết. Ô tô có thêm gợi ý làn khi dữ liệu mũi tên theo chiều đi khớp với hình học tuyến. Không suy đoán làn xe đang chạy.
+- Thêm giọng Việt trong APK cho hướng rẽ, khoảng cách và cảnh báo chính. Chọn Luôn dùng giọng có sẵn nếu Android thiếu giọng Việt. Có thể bật đọc thử khi mô phỏng.
+- Tính tuyến ngoại tuyến đang thử nghiệm. Dữ liệu có thể thiếu đường, biển và lệnh cấm. Tuyến dài hoặc phức tạp có thể cần chia chặng. Chưa xét ùn tắc trực tiếp.
+
 ## 1.6.2 — Mã Android 26
 
 - Thêm đi bộ ngoại tuyến tại trung tâm Hải Phòng, Huế, Nha Trang, Đà Lạt, Vũng Tàu, Cần Thơ, Buôn Ma Thuột và Biên Hòa. Hiển thị vùng của ghim và bổ sung gói đường đi bộ khi cập nhật khu vực.

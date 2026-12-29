@@ -89,7 +89,30 @@ async function check(browser,offline) {
         await click('Chỉ đường');await click('Đi bộ');await click('Chọn điểm đi trên bản đồ');
         await page.evaluate(()=>window.mapPicked([107.586938,16.464452]));
         await page.locator('#summary').filter({hasText:'Ngoại tuyến'}).waitFor();
-        assert.ok(!requests.some(url=>url.includes('openstreetmap.de')));
+        for(const mode of ['Ô tô','Xe máy']) {
+            await page.getByRole('button',{name:'Đổi điểm đi'}).click();
+            await click(mode);
+            await click('Chọn điểm đi trên bản đồ');
+            await page.evaluate(()=>window.mapPicked([107.586938,16.464452]));
+            await page.locator('#summary').filter({hasText:'Ngoại tuyến'}).waitFor();
+            assert.ok((await page.innerText('#summary')).includes(mode+' đến'));
+        }
+        await click('Dẫn đường');
+        await click('Luôn dùng giọng có sẵn');
+        await click('Đọc thử khi mô phỏng');
+        await click('Nghe thử cảnh báo');
+        assert.deepEqual(await page.evaluate(()=>window.calls.slice(-2)),['localVoice','testVoice']);
+        await page.click('#close');
+        await click('Các bước');await click('Lưu tuyến');await click('Xem thử dẫn đường');
+        await page.evaluate(()=>{
+            const route=JSON.parse(localStorage.getItem('itineraries'))[0].route;
+            const step=route.steps.find(s=>s.kind==='turn' && s.along>12);
+            const along=step.along-10,[x,y]=Roads.at(route.line,along);
+            window.deviceFix(y,x,22,4,along);
+        });
+        await page.waitForFunction(()=>window.calls.some(k=>k.startsWith('demo:')));
+        assert.ok(!await page.evaluate(()=>window.calls.some(k=>k.startsWith('overspeed:'))));
+        assert.ok(!requests.some(url=>url.includes('openstreetmap.de') || url.includes('overpass-api.de')));
         // Local fixtures only, with the same digest checks and storage path as GitHub downloads.
         await page.route('https://raw.githubusercontent.com/JackTeacher/QUANGLN-GPS/main/app/src/main/assets/map/**',
             route=>route.fulfill({path:path.join(root,route.request().url().split('/assets/map/').pop())}));

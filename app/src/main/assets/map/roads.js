@@ -73,12 +73,14 @@ const Roads = (() => {
         }
         return result.some(l=>l.valid) && result.some(l=>!l.valid) ? result : null;
     }
-    function approachingLanes(route,turn,accuracy) {
-        if (route.mode!=='car' || route.provider!=='OSRM' || !turn.step?.lanes ||
+    function approachingLanes(route,turn,accuracy,local=null) {
+        const offline=route.provider==='Ngoại tuyến' && !!route.wayRefs && !!turn.step?.turns;
+        const lanes=offline?local:turn.step?.lanes;
+        if (route.mode!=='car' || (!offline && route.provider!=='OSRM') || !lanes ||
             turn.ambiguous || turn.off || turn.arrived || !(accuracy>=0 && accuracy<=10) ||
             !(turn.gap<=6 && turn.next>=10 && turn.next<=180)) return null;
         if (distance(at(route.line,turn.along+turn.next),turn.step.point)>8) return null;
-        const {modifier,kind,lanes}=turn.step;
+        const {modifier,kind}=turn.step;
         if (!['turn','fork','end of road','continue','off ramp','new name'].includes(kind)) return null;
         const permitted=modifier==='uturn'?'↶':modifier==='straight'?'↑':
             modifier?.includes('left')?'←↖↰':modifier?.includes('right')?'→↗↱':'';
@@ -300,7 +302,7 @@ const Roads = (() => {
         const forward=limit(t['maxspeed:forward']), backward=limit(t['maxspeed:backward']);
         if ((specific!=null && (!value || forward || backward)) ||
             ['forward','backward'].some(k=>'maxspeed:'+k in t && !limit(t['maxspeed:'+k]))) return blocked;
-        const one=(vehicle && t['oneway:'+vehicle]) || t['oneway:motor_vehicle'] || t.oneway ||
+        const one=(vehicle && t['oneway:'+vehicle]) || t['oneway:motor_vehicle'] || t['oneway:vehicle'] || t.oneway ||
             (t.highway==='motorway' || t.junction==='roundabout'?'yes':'no');
         if (!['yes','1','true','-1','no','0','false'].includes(one)) return blocked;
         return {line,id,value,forward,backward,oneway:['yes','1','true'].includes(one)?1:one==='-1'?-1:0,
@@ -326,10 +328,24 @@ const Roads = (() => {
         const y=radius/110000,x=y/Math.cos(p[1]*rad);
         return p[0]>=box[0]-x && p[1]>=box[1]-y && p[0]<=box[2]+x && p[1]<=box[3]+y;
     }
-    function alignedLimit(p,before,after,roads) {
+    // A zero way id is an untagged road. It must not borrow a speed limit
+    // from a neighbouring lane, parallel road or bridge.
+    function wayAt(route,metres) {
+        const refs=route.wayRefs;
+        if(!refs?.length) return null;
+        let i=0,j=refs.length;
+        while(j-i>1) {
+            const mid=(i+j)>>1;
+            if(refs[mid][0]<=metres) i=mid; else j=mid;
+        }
+        return refs[i][1];
+    }
+    function alignedLimit(p,before,after,roads,expected=null) {
+        if(expected===0) return null;
         const values=new Set(), levels=new Set();
         let precise=false;
         for (const road of roads) {
+            if (expected!=null && road.id!==expected) continue;
             if (!inBounds(p,road.line,10)) continue;
             const pos=project(p,road.line);
             if (pos.gap>9) continue;
@@ -344,11 +360,13 @@ const Roads = (() => {
         return precise && levels.size===1 && values.size===1 ? values.values().next().value || null : null;
     }
     function limitOnRoute(route,turn,data,accuracy) {
-        if (!(accuracy>=0 && accuracy<=12) || turn.ambiguous || !turn.at || turn.gap>6) return null;
+        if (!(accuracy>=0 && accuracy<=12) || turn.ambiguous || turn.off || turn.uncertain || !turn.at || turn.gap>6) return null;
         const previous=route.steps[route.steps.indexOf(turn.step)-1];
         const before=previous && turn.along-previous.along>=16 ? at(route.line,turn.along-16) : null;
         const after=turn.next>=16 ? at(route.line,turn.along+16) : null;
-        return alignedLimit(turn.at,before,after,data.roads);
+        const id=wayAt(route,turn.along);
+        if(id!=null && (wayAt(route,turn.along-4)!==id || wayAt(route,turn.along+4)!==id)) return null;
+        return alignedLimit(turn.at,before,after,data.roads,id);
     }
     function combine(local,online,elements) {
         const replaced=new Set(elements.filter(e=>e.type==='way' && e.id!=null).map(e=>e.id));
@@ -358,6 +376,7 @@ const Roads = (() => {
             const match=!item.safety && points.find(p=>p.type===item.type && distance(p.point,item.point)<3 &&
                 !(p.direction?.startsWith('approach:') && item.direction?.startsWith('approach:') &&
                     p.direction!==item.direction));
+            if (match && item.ways) match.ways=item.ways;
             if (!match) points.push(item);
             else if (!match.direction || (['forward','backward'].includes(match.direction) &&
                     item.direction?.startsWith('approach:'))) match.direction=item.direction;
@@ -365,7 +384,7 @@ const Roads = (() => {
         return {roads,points,lanes:local.lanes};
     }
     function ahead(route,turn,data,speed,accuracy,current) {
-        if (!(accuracy>=0 && accuracy<=16) || turn.ambiguous || !turn.at || turn.gap>7) return [];
+        if (!(accuracy>=0 && accuracy<=16) || turn.ambiguous || turn.off || turn.uncertain || !turn.at || turn.gap>7) return [];
         const range=Math.min(420,Math.max(100,speed/3.6*14));
         const line=[turn.at], found=[];
         for (let d=10;d<Math.min(range,turn.left);d+=10) line.push(at(route.line,turn.along+d));
@@ -373,6 +392,10 @@ const Roads = (() => {
         for (const item of data.points) {
             if (distance(item.point,turn.at)>range+(item.school?70:16)) continue;
             const hit=project(item.point,line);
+            if (route.wayRefs && item.ways?.length) {
+                const sides=[-4,0,4].map(dx=>wayAt(route,turn.along+hit.along+dx));
+                if(sides.some(Boolean) && !sides.some(id=>item.ways.includes(id))) continue;
+            }
             if (item.direction!=null && item.direction!=='' && item.direction!=='both') {
                 // Only an incoming bearing derived from the parent way is usable.
                 // A compass tag might describe which way a sign or camera faces.
@@ -390,7 +413,7 @@ const Roads = (() => {
             const roads=data.roads.filter(r=>inBounds(turn.at,r.line,range+10));
             let previous=current, streak=0;
             for (let i=1;i+1<line.length;i++) {
-                const v=alignedLimit(line[i],line[i-1],line[i+1],roads);
+                const v=alignedLimit(line[i],line[i-1],line[i+1],roads,wayAt(route,turn.along+i*10));
                 streak=v && v===previous ? streak+1 : 1;
                 previous=v;
                 if (streak>=3 && v!==current && i>=4) {
@@ -458,6 +481,6 @@ const Roads = (() => {
         const candidates = items.filter(i => i.type === 'limit' && i.gap < 15);
         return candidates.length && candidates.every(i => i.value === candidates[0].value) ? candidates[0].value : null;
     }
-    return {valid, distance, project, route, guidance, tracker, rejoin, approachingLanes, at, heading, ahead, inBounds, speedRoad, alignedLimit, combine, limitOnRoute, parseAlerts, nearby, speedLimit};
+    return {valid, distance, project, route, wayAt, guidance, tracker, rejoin, approachingLanes, at, heading, ahead, inBounds, speedRoad, alignedLimit, combine, limitOnRoute, parseAlerts, nearby, speedLimit};
 })();
 if (typeof module !== 'undefined') module.exports = Roads;

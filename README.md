@@ -8,6 +8,7 @@
 
 | Phiên bản | Mã Android | Trạng thái |
 | --- | --- | --- |
+| 1.6.3 | 27 | Ô tô, xe máy ngoại tuyến và giọng Việt |
 | 1.6.2 | 26 | Đi bộ ngoại tuyến và hiệu năng |
 | 1.6.1 | 25 | Giọng Việt và cảnh báo |
 | 1.6.0 | 24 | Quản lý nhiều xe |
@@ -52,11 +53,19 @@ Vào **Thiết lập → Cảnh báo tốc độ** hoặc chọn âm thanh trư�
 
 ## Đi bộ ngoại tuyến và hiệu năng · 1.6.2
 
-Trong **Hành trình → Bản đồ ngoại tuyến**, kiểm tra vùng của ghim. Khi mất mạng, chọn **Đi bộ** với điểm đầu, các điểm dừng và đích trong cùng một vùng trung tâm có đường kết nối. Có 11 vùng thử nghiệm gồm TP.HCM, Hà Nội, Đà Nẵng, Hải Phòng, Huế, Nha Trang, Đà Lạt, Vũng Tàu, Cần Thơ, Buôn Ma Thuột và Biên Hòa. Phạm vi mỗi vùng nằm trong [build_walk.py](tools/build_walk.py). Tính tuyến mới cho xe vẫn cần mạng.
+Trong **Hành trình → Bản đồ ngoại tuyến**, kiểm tra vùng của ghim. Khi mất mạng, chọn **Đi bộ** với điểm đầu, các điểm dừng và đích trong cùng một vùng trung tâm có đường kết nối. Có 11 vùng thử nghiệm gồm TP.HCM, Hà Nội, Đà Nẵng, Hải Phòng, Huế, Nha Trang, Đà Lạt, Vũng Tàu, Cần Thơ, Buôn Ma Thuột và Biên Hòa. Phạm vi mỗi vùng nằm trong [build_walk.py](tools/build_walk.py). Từ bản 1.6.3, ô tô và xe máy có thể tính tuyến mới trên máy.
 
 **Tự giảm chi tiết 4D/5D** được bật sẵn. Khi kéo bản đồ liên tục bị chậm, ứng dụng giảm độ phân giải và ẩn các hiệu ứng nặng. Đổi góc nhìn để thử lại. **Tiết kiệm pin** có thể bật riêng. Chưa đo pin, RAM hay nhiệt độ trên điện thoại.
 
 Dùng cùng bản trích xuất Geofabrik Việt Nam ngày 25/12/2026 với chỉ mục địa chỉ. Tạo lại bằng `python tools/build_walk.py vietnam-latest.osm.pbf` rồi `python tools/package_map.py`. Chạy `node tests/offline.test.js` để kiểm tra một cặp điểm mỗi vùng, đường một chiều, cầu thang và phản ứng khi tốc độ vẽ giảm.
+
+## Ô tô, xe máy ngoại tuyến và giọng Việt · 1.6.3
+
+Mở **Chỉ đường → Ô tô** hoặc **Xe máy → Tính đường trên máy**. Khi không có mạng, ứng dụng tự dùng dữ liệu trong APK. Chọn **Hành trình → Bản đồ ngoại tuyến** để dùng cả nền 2D giản lược. Tùy chọn **Tự tính lại tuyến** có thể dùng với GPS thật. Tính tuyến trên máy không gọi nhà cung cấp tuyến. Nếu đang dùng nền trực tuyến hoặc tìm địa chỉ trực tuyến, các phần này vẫn có thể dùng mạng.
+
+Trong **Thiết lập → Cảnh báo tốc độ → Giọng Việt**, chọn **Nghe thử cảnh báo**. Bật **Luôn dùng giọng có sẵn** để dùng giọng Việt đi kèm ứng dụng. Giọng này đọc khoảng cách, thao tác chính và cảnh báo thông dụng. Đọc tên đường và vận tốc chi tiết cần giọng hệ thống phù hợp. **Đọc thử khi mô phỏng** chỉ đọc chỉ dẫn tuyến, không cảnh báo vượt tốc độ mô phỏng.
+
+Xem [phạm vi dữ liệu, cách dựng và kiểm thử 1.6.3](docs/NGOAI-TUYEN-1.6.3.md).
 
 ## Tiện ích từ bản 1.5.8
 
@@ -83,7 +92,7 @@ Mở **Hành trình** trên bản đồ hoặc **Đã lưu → Hành trình củ
 - **Ghi hành trình** mặc định tắt. Khi bật, lưu tối đa 20 chuyến GPS thật sau khi kết thúc, tối đa 5.000 điểm mỗi chuyến. Ghi khi di chuyển nên có thể bỏ qua đoạn dừng và đoạn mất tín hiệu. Thống kê dùng các chuyến còn lưu. Từ 1.5.8, số mét ô tô và xe máy được cộng dồn khi chuyến cũ tự bị loại. Chuyến đã mất trước nâng cấp không thể khôi phục. Xóa toàn bộ nhật ký cũng xóa số km bảo dưỡng. Lưu riêng tối đa 12 tuyến tùy dung lượng. Tệp GPX được chọn bằng Android, nhập một chặng tối đa 4 MB và 30.000 điểm. Khi xuất rút gọn, app giữ đoạn liên tục dài nhất nằm ngoài bán kính 200 m quanh hai đầu. Tệp vẫn có thể tiết lộ vị trí cá nhân.
 - Chạm tên điểm đến → **Lối vào gần ghim** để kiểm tra cổng hoặc tự lưu ghim. Cổng gần đó có thể thuộc địa chỉ khác. **Ghi chú bản đồ** chỉ lưu riêng, không ảnh hưởng chỉ dẫn.
 - Khi mô phỏng tuyến, mở **Các bước** để tạm dừng, thay tốc độ, tua đến lượt rẽ, thử mất GPS hoặc dừng mô phỏng ở đèn. Dừng 5 giây là kịch bản thử, không thể hiện pha đèn thực.
-- **Bản đồ ngoại tuyến** dùng nền giản lược theo các đường đã có dữ liệu. Đi bộ thử nghiệm trong các khung trung tâm ghi trong [build_walk.py](tools/build_walk.py). Điểm ghim có thể cách nút đường tới 80 m. Bản thử chưa kiểm tra hết vỉa hè, lối qua đường và hạn chế theo giờ. Đối chiếu điều kiện thực tế trước khi đi. Xe cơ giới vẫn cần mạng để tính tuyến mới. Không có nguồn giao thông trực tiếp.
+- **Bản đồ ngoại tuyến** dùng nền giản lược theo các đường đã có dữ liệu. Đi bộ thử nghiệm trong các khung trung tâm ghi trong [build_walk.py](tools/build_walk.py). Điểm ghim có thể cách nút đường tới 80 m. Bản thử chưa kiểm tra hết vỉa hè, lối qua đường và hạn chế theo giờ. Đối chiếu điều kiện thực tế trước khi đi. Từ 1.6.3, ô tô và xe máy có thể dùng mạng đường Việt Nam đi kèm. Không có nguồn giao thông trực tiếp.
 - Khi tải thêm gói, máy đọc danh mục và các tệp JSON từ nhánh main trên GitHub, đối chiếu dung lượng và SHA-256 của từng tệp rồi thay dữ liệu bằng một giao dịch IndexedDB. Lưu một lần khôi phục. Tên ô tải tiết lộ vùng đã chọn. Mở lại ứng dụng để toàn bộ bộ nhớ đệm dùng gói mới. Cập nhật gói không thay APK.
 - Chạy `node tests/journey.test.js` để kiểm tra thuật toán, ba vùng đi bộ ban đầu và mã kiểm tra các gói. Các kiểm thử này không thay thế chạy thử thực địa.
 
@@ -126,7 +135,7 @@ Từ bản 1.5.2, chọn **4D** hoặc **5D** rồi mở **Giao thông**. Bảy 
 
 Màn hình hiển thị **Tới sau …**, quãng đường còn lại, giờ đến và tiến độ. Nhãn **Mô phỏng** xuất hiện khi xem thử. Giao diện theo chế độ sáng tối của Android. Từ bản 1.5.2, khi máy chuyển sang tối, nền vector chuyển sang bảng màu tối, còn nền ảnh vệ tinh, địa hình và OpenStreetMap dạng ảnh được giảm độ sáng. Khi máy về chế độ sáng, ứng dụng khôi phục nền đã chọn.
 
-Mở **Thiết lập → Cảnh báo tốc độ** trước khi đi. Mặc định là **Giọng Việt**, có thể nghe thử hoặc đổi sang **Tiếng bíp** hay **Im lặng**. Khi thiếu giọng Việt ngoại tuyến, ứng dụng chuyển sang tiếng bíp. Chọn **Cài giọng Việt** để mở trình cài dữ liệu giọng nói của Android nếu máy hỗ trợ. Nút âm thanh trên bản đồ tắt hoặc bật lại chế độ nghe.
+Mở **Thiết lập → Cảnh báo tốc độ** trước khi đi. Mặc định là **Giọng Việt**, có thể nghe thử hoặc đổi sang **Tiếng bíp** hay **Im lặng**. Khi thiếu giọng Việt hệ thống, ứng dụng dùng bộ câu có sẵn từ 1.6.3. Chọn **Cài giọng Việt** để mở trình cài dữ liệu giọng nói của Android nếu máy hỗ trợ. Nút âm thanh trên bản đồ tắt hoặc bật lại chế độ nghe.
 
 Ứng dụng so sánh tốc độ GPS làm tròn theo km/h với giới hạn tham khảo trên đường đang đi khi dẫn đường ô tô, xe máy hoặc theo dõi cảnh báo. Khi vượt, màn hình hiển thị phần vượt và ứng dụng nhắc lại sau 20 giây nếu tình trạng tiếp diễn. Khi GPS yếu, thiếu giới hạn hoặc đang mô phỏng, ứng dụng không phát cảnh báo vượt tốc độ. Dữ liệu có thể thiếu hoặc sai. Luôn ưu tiên biển báo thực tế.
 
@@ -199,7 +208,7 @@ Khóa ký nằm trên máy tác giả. APK tự biên dịch với khóa khác s
 
 Khi cần gợi ý trực tuyến, ứng dụng gửi từ khóa và mốc tìm kiếm làm tròn tới 0,001 độ đến Photon. [OSRM](https://routing.openstreetmap.de/) hoặc [Valhalla](https://valhalla.openstreetmap.de/) nhận hai đầu tuyến khi tính đường. Google Maps nhận hai đầu tuyến cho xe buýt, tọa độ đích khi mở lớp giao thông hoặc từ khóa khi bấm đối chiếu. [Overpass](https://overpass-api.de/) nhận tọa độ vùng cần tra cứu khi bật cảnh báo. Danh mục địa điểm và lớp làn đọc dữ liệu đi kèm APK. Khi theo dõi, vùng cảnh báo được tải lại sau khi di chuyển khoảng 650 m hoặc sau 3 phút. Các dịch vụ công cộng có thể giới hạn số lần truy vấn. Danh sách địa điểm đã lưu và lịch sử tìm kiếm nằm trên thiết bị.
 
-Ứng dụng cần mạng để tải nền bản đồ, tính tuyến và tìm địa điểm ngoài dữ liệu đã lưu. Tìm kiếm dùng [Photon](https://photon.komoot.io/). Bản đồ dùng [OpenFreeMap](https://openfreemap.org/), [OpenStreetMap](https://www.openstreetmap.org/copyright), [OpenTopoMap](https://opentopomap.org/about), [Sentinel-2 cloudless của EOX](https://cloudless.eox.at/) và [dữ liệu độ cao Mapzen](https://github.com/tilezen/joerd/blob/master/docs/attribution.md).
+Ứng dụng cần mạng để tải nền trực tuyến, tính tuyến qua máy chủ và tìm địa điểm ngoài dữ liệu đã lưu. Tìm kiếm dùng [Photon](https://photon.komoot.io/). Bản đồ dùng [OpenFreeMap](https://openfreemap.org/), [OpenStreetMap](https://www.openstreetmap.org/copyright), [OpenTopoMap](https://opentopomap.org/about), [Sentinel-2 cloudless của EOX](https://cloudless.eox.at/) và [dữ liệu độ cao Mapzen](https://github.com/tilezen/joerd/blob/master/docs/attribution.md).
 
 Các tệp giấy phép của MapLibre GL JS, OpenLayers và ol-mapbox-style nằm trong [thư mục thư viện bản đồ](app/src/main/assets/map/vendor).
 

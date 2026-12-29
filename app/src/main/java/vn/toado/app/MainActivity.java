@@ -151,7 +151,7 @@ public class MainActivity extends Activity {
     private void voiceUnavailable() {
         if (warnedVoice || isFinishing() || isDestroyed()) return;
         warnedVoice = true;
-        android.widget.Toast.makeText(this, "Chưa có giọng Việt ngoại tuyến. Đã chuyển sang tiếng bíp.",
+        android.widget.Toast.makeText(this, "Không phát được giọng Việt. Hãy kiểm tra âm lượng phương tiện và đầu ra âm thanh.",
                 android.widget.Toast.LENGTH_LONG).show();
     }
 
@@ -216,6 +216,10 @@ public class MainActivity extends Activity {
     private void mapAction(String action) {
         if (isFinishing() || isDestroyed()) return;
         if (action.startsWith("saveGPX:")) { tracks.pick(action.substring(8)); return; }
+        if (action.startsWith("demo:")) {
+            if (!device.isTracking()) voice.guide(action.substring(5));
+            return;
+        }
         if (action.startsWith("guide:")) {
             if (device.isTracking()) voice.guide(action.substring(6));
             return;
@@ -248,6 +252,8 @@ public class MainActivity extends Activity {
             case "stop": device.stop(); voice.stop(); break;
             case "silence": voice.stop(); break;
             case "prepareVoice": voice.prepare(); break;
+            case "localVoice": voice.preferLocal(true); break;
+            case "systemVoice": voice.preferLocal(false); break;
             case "testVoice": warnedVoice = false; voice.warn(58, 50); break;
             case "installVoice":
                 resetVoice = true;
@@ -402,7 +408,8 @@ public class MainActivity extends Activity {
         add(content, label(getString(R.string.author_label), 14, muted, false), 18);
         add(content, label(getString(R.string.author_name), 19, green, true), 2);
 
-        add(content, label("Dữ liệu TP.HCM, cao ốc và giao thông Việt Nam © OpenStreetMap contributors · ODbL 1.0\nGeofabrik Việt Nam, 25/12/2026\nwww.openstreetmap.org/copyright", 13, muted, false), 16);
+        add(content, label("Dữ liệu đường đi, địa điểm, cao ốc và giao thông Việt Nam © OpenStreetMap contributors · ODbL 1.0\nGeofabrik Việt Nam, 25/12/2026\nwww.openstreetmap.org/copyright", 13, muted, false), 16);
+        add(content, label("Giọng Việt có sẵn · Piper vi_VN-vais1000-medium\nDữ liệu tiếng nói VAIS-1000 · CC BY 4.0\ncreativecommons.org/licenses/by/4.0/", 13, muted, false), 12);
         new AlertDialog.Builder(this).setTitle(R.string.about)
                 .setView(scroll).setPositiveButton(R.string.close, null).show();
     }
@@ -643,8 +650,10 @@ public class MainActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         if (resetVoice) {
+            boolean builtIn = voice.prefersLocal();
             voice.close();
             voice = new SpeedVoice(this, this::voiceUnavailable);
+            voice.preferLocal(builtIn);
             resetVoice = warnedVoice = false;
         }
         positionMap.onResume();

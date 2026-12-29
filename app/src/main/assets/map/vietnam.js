@@ -204,6 +204,22 @@ const Vietnam = (()=>{
         }
         return matches.length===1?matches[0]:null;
     }
+    // Only use complete, directional OSM turn lists on the actual incoming way.
+    // Geometry and a second match against the lane tiles are still required.
+    function approachArrows(step) {
+        if(!step?.turns || !step.modifier) return null;
+        const parts=step.turns.split('|');
+        if(parts.length<2 || parts.length>8) return null;
+        const required=step.modifier==='straight'?'through':step.modifier==='uturn'?'reverse':
+            step.modifier.replace(' ','_');
+        const lanes=[];
+        for(const lane of parts) {
+            const moves=lane.split(';');
+            if(!moves.every(m=>Object.hasOwnProperty.call(turns,m) && !m.startsWith('merge'))) return null;
+            lanes.push({text:moves.map(m=>turns[m]).join(''),valid:moves.includes(required)});
+        }
+        return lanes.some(l=>l.valid) && lanes.some(l=>!l.valid)?lanes:null;
+    }
     function agrees(hint,lanes) {
         if (!hint || !lanes || hint.unmarked || hint.total || hint.count!==lanes.length) return false;
         if (hint.arrows.length!==lanes.length || hint.arrows.includes('·')) return false;
@@ -225,6 +241,6 @@ const Vietnam = (()=>{
         }
         return turn.next>12 || agrees(current,lanes);
     }
-    return {sections,names,icons,colors,hint,agrees,confirms,speeds,decode,repository,lookup,places,segments,laneShapes,laneInfo,arrows};
+    return {sections,names,icons,colors,hint,approachArrows,agrees,confirms,speeds,decode,repository,lookup,places,segments,laneShapes,laneInfo,arrows};
 })();
 if (typeof module!=='undefined') module.exports=Vietnam;

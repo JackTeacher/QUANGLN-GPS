@@ -54,12 +54,12 @@ final class PositionMap extends WebView {
                 Uri uri = request.getUrl();
                 if (!HOST.equals(uri.getHost())) return null;
                 String path = uri.getPath();
-                if (path == null || !path.matches("/map/((vendor|vn)/)?[a-zA-Z0-9_-]+\\.(js|css|html|json)"))
+                if (path == null || !path.matches("/map/((vendor|vn|drive)/)?[a-zA-Z0-9_-]+\\.(js|css|html|json|bin)"))
                     return new WebResourceResponse("text/plain", "UTF-8", null);
-                String type = path.endsWith(".json") ? "application/json" : path.endsWith(".js") ? "application/javascript"
+                String type = path.endsWith(".bin") ? "application/octet-stream" : path.endsWith(".json") ? "application/json" : path.endsWith(".js") ? "application/javascript"
                         : path.endsWith(".css") ? "text/css" : "text/html";
                 try {
-                    WebResourceResponse result = new WebResourceResponse(type, "UTF-8",
+                    WebResourceResponse result = new WebResourceResponse(type, path.endsWith(".bin") ? null : "UTF-8",
                             getContext().getAssets().open(path.substring(1)));
                     // Only bundled scripts may invoke the narrow coordinate bridge.
                     result.setResponseHeaders(java.util.Collections.singletonMap("Content-Security-Policy",

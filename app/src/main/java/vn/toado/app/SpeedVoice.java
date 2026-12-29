@@ -11,6 +11,7 @@ import android.speech.tts.UtteranceProgressListener;
 import android.speech.tts.Voice;
 
 import java.util.Set;
+import java.util.Locale;
 
 // Use a locally installed voice and avoid queued directions after passing a turn.
 final class SpeedVoice {
@@ -22,6 +23,15 @@ final class SpeedVoice {
     private boolean ready, failed, closed;
     private int sequence;
     private String pending;
+    private final LocalVoice local = new LocalVoice();
+    private boolean builtIn;
+
+    void preferLocal(boolean enabled) {
+        if (builtIn != enabled) stop();
+        builtIn = enabled;
+    }
+
+    boolean prefersLocal() { return builtIn; }
     private final Runnable timeout = () -> {
         if (pending != null) fallback();
     };
@@ -32,7 +42,7 @@ final class SpeedVoice {
     }
 
     void prepare() {
-        if (closed || engine != null || failed) return;
+        if (closed || builtIn || engine != null || failed) return;
         try {
             engine = new TextToSpeech(context, status -> main.post(() -> initialized(status)));
         } catch (RuntimeException e) {
@@ -43,22 +53,38 @@ final class SpeedVoice {
     private void initialized(int status) {
         if (closed || engine == null) return;
         try {
-            Set<Voice> voices = status == TextToSpeech.SUCCESS ? engine.getVoices() : null;
+            if (status != TextToSpeech.SUCCESS) throw new IllegalStateException();
+            // Some engines populate getVoices only after a locale is selected.
+            boolean vietnamese = engine.setLanguage(Locale.forLanguageTag("vi-VN")) >= TextToSpeech.LANG_AVAILABLE;
+            Set<Voice> voices = engine.getVoices();
             Voice best = null;
             if (voices != null) for (Voice voice : voices) {
                 if (!"vi".equals(voice.getLocale().getLanguage()) || voice.isNetworkConnectionRequired()
-                        || voice.getFeatures().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED)) continue;
+                        || (voice.getFeatures() != null && voice.getFeatures().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED))) continue;
                 if (best == null || voice.getQuality() > best.getQuality()) best = voice;
             }
-            if (best != null && engine.setVoice(best) == TextToSpeech.SUCCESS) {
+            boolean selected = best != null && engine.setVoice(best) == TextToSpeech.SUCCESS;
+            Voice active = engine.getVoice();
+            if ((selected || vietnamese) && active != null && "vi".equals(active.getLocale().getLanguage())
+                    && !active.isNetworkConnectionRequired() && (active.getFeatures() == null ||
+                    !active.getFeatures().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED))) {
                 engine.setAudioAttributes(new AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
                         .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
                 engine.setOnUtteranceProgressListener(new UtteranceProgressListener() {
-                    @Override public void onStart(String id) { }
-                    @Override public void onDone(String id) { }
+                    @Override public void onStart(String id) {
+                        main.post(() -> { if (String.valueOf(sequence).equals(id)) main.removeCallbacks(timeout); });
+                    }
+                    @Override public void onDone(String id) {
+                        main.post(() -> {
+                            if (String.valueOf(sequence).equals(id)) {
+                                pending = null;
+                                main.removeCallbacks(timeout);
+                            }
+                        });
+                    }
                     @Override public void onError(String id) {
-                        main.post(() -> { if (id.equals(String.valueOf(sequence)) && !closed) fallback(); });
+                        main.post(() -> { if (String.valueOf(sequence).equals(id) && !closed && pending != null) fallback(); });
                     }
                 });
                 ready = true;
@@ -73,7 +99,7 @@ final class SpeedVoice {
         stop();
         pending = "Bạn đang chạy " + speed + " ki lô mét một giờ. Giới hạn " + limit + ". Hãy giảm tốc độ.";
         prepare();
-        if (ready || failed) play();
+        if (ready || failed || builtIn) play();
         else main.postDelayed(timeout, 3000);
     }
 
@@ -85,25 +111,33 @@ final class SpeedVoice {
         pending = message.replaceAll("[\\p{Cntrl}<>]", " ");
         sequence++;
         prepare();
-        if (ready || failed) play();
+        if (ready || failed || builtIn) play();
         else main.postDelayed(timeout, 2500);
     }
 
     private void play() {
         main.removeCallbacks(timeout);
         String message = pending;
-        pending = null;
         try {
-            if (ready && engine.speak(message, TextToSpeech.QUEUE_FLUSH, null,
-                    String.valueOf(sequence)) == TextToSpeech.SUCCESS) return;
+            if (!builtIn && ready && engine.speak(message, TextToSpeech.QUEUE_FLUSH, null,
+                    String.valueOf(sequence)) == TextToSpeech.SUCCESS) {
+                main.postDelayed(timeout, 2400);
+                return;
+            }
         } catch (RuntimeException ignored) { }
         fallback();
     }
 
     private void fallback() {
+        if (closed || pending == null) return;
+        String message = pending;
         stop();
-        beep();
-        unavailable.run();
+        local.play(context.getAssets(), VietnamesePrompts.select(message), () -> {
+            if (!closed) {
+                beep();
+                unavailable.run();
+            }
+        });
     }
 
     void beep() {
@@ -116,6 +150,7 @@ final class SpeedVoice {
 
     void stop() {
         sequence++;
+        local.stop();
         pending = null;
         main.removeCallbacks(timeout);
         if (ready) {
@@ -127,6 +162,7 @@ final class SpeedVoice {
     void close() {
         closed = true;
         stop();
+        local.close();
         if (engine != null) engine.shutdown();
         if (tone != null) tone.release();
     }

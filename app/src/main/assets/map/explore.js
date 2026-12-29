@@ -670,12 +670,14 @@ function planner() {
             order.append(b);
         });
         panel.append(order);
+        if(motor && !Packs.offline) setting('offlineMotor','Tính đường trên máy','Dùng dữ liệu Việt Nam trong ứng dụng, kể cả khi có mạng.',planner);
         if(mode==='foot' && !Packs.offline) setting('offlineWalk','Đi bộ ngoại tuyến','Thử nghiệm tại 11 khu vực · Chỉ dùng mạng đường đã lưu.',planner);
         for(const [i,item] of stops.entries()) panel.append(row('pin',(i+1)+'. '+item.name,'Chạm để bỏ điểm dừng',()=>{stops.splice(i,1);planner();},'Bỏ'));
         if(stops.length<5) panel.append(row('pin','Thêm điểm dừng','Tối đa 5 điểm theo thứ tự',stopPicker));
-        if(mode==='car' && !Packs.offline) {
-            setting('avoidTolls','Hạn chế trạm thu phí','Ưu tiên qua Valhalla');
-            setting('avoidHighways','Hạn chế cao tốc','Có thể vẫn đi qua cao tốc');
+        if(motor) {
+            const local=Packs.offline || prefs.offlineMotor;
+            if(local || mode==='car') setting('avoidTolls','Hạn chế trạm thu phí',local?'Bỏ đoạn có thẻ thu phí trên bản đồ.':'Ưu tiên qua Valhalla');
+            if(mode==='car') setting('avoidHighways','Hạn chế cao tốc',local?'Bỏ đường và nhánh cao tốc đã ghi nhận.':'Có thể vẫn đi qua cao tốc');
         }
         if (motor && !Packs.offline) panel.append(button('Xem giao thông trên Google Maps ↗',
             'signal',()=>PointPicker.trafficMap(selected.point[1],selected.point[0]),'trafficLink'));
@@ -689,8 +691,8 @@ function planner() {
             const via=stops.slice();close(); reset();stops=via;picking=true;render();
         }));
     if(mode==='transit' && stops.length) note('Tra cứu xe buýt chỉ sử dụng hai đầu tuyến.');
-    if(Packs.offline && mode!=='foot') {
-        note('Chọn Đi bộ để tính tuyến ngoại tuyến hoặc mở một tuyến đã lưu.');
+    if(Packs.offline && mode!=='foot' && !motor) {
+        note('Chọn Ô tô, Xe máy, Đi bộ hoặc mở một tuyến đã lưu.');
         panel.append(button('Tuyến đã lưu','save',library,'wide'));
     }
     if (mode==='transit') note('Hai đầu tuyến sẽ mở trong Google Maps để tra cứu xe buýt và các tuyến công cộng có sẵn.');
@@ -698,7 +700,8 @@ function planner() {
         const info={smart:'Ưu tiên đường ngắn, thời gian đi và ít rẽ.', short:'Ưu tiên quãng đường ngắn nhất trong các tuyến trả về.',
             traffic:'Ưu tiên thời gian dự kiến ngắn nhất.',
             eco:'Ước tính theo quãng đường, thời gian và số lần rẽ.'};
-        if(Packs.offline || mode==='foot' && prefs.offlineWalk) note('Dữ liệu trên máy · Chỉ tính mới tuyến đi bộ trong vùng có dữ liệu.');
+        if(motor && (Packs.offline || prefs.offlineMotor)) note('Ngoại tuyến · '+info[effectivePriority()]+' Mạng đường Việt Nam theo OpenStreetMap. Chưa xét ùn tắc và lệnh cấm tạm thời. Kiểm tra biển thực tế.');
+        else if(Packs.offline || mode==='foot' && prefs.offlineWalk) note('Tính đường đi bộ khi tất cả điểm nằm trong cùng vùng hỗ trợ.');
         else note(info[effectivePriority()]+(motor?' Chưa xét ùn tắc.':'')+' Gửi tọa độ hai đầu và các điểm dừng đến '+
             (mode==='scooter'?'Valhalla.':'OSRM hoặc Valhalla.'));
     }
@@ -720,8 +723,8 @@ function chooseRoute(start, chosen) {
 }
 function endpointNote(r) {
     const notes=[];
-    if (r.startGap>30) notes.push('Đầu tuyến cách điểm đi '+km(r.startGap));
-    if (r.endGap>30) notes.push('Cuối tuyến cách đích '+km(r.endGap));
+    if (r.startGap>(r.provider==='Ngoại tuyến'?15:30)) notes.push('Đầu tuyến cách điểm đi '+km(r.startGap));
+    if (r.endGap>(r.provider==='Ngoại tuyến'?15:30)) notes.push('Cuối tuyến cách đích '+km(r.endGap));
     return notes.join(' · ');
 }
 function routeList() {
@@ -743,6 +746,7 @@ function setting(key,title,desc,redraw) {
     const choice=row('gear',title,desc,()=>{
         if(!save('journeySettings',{...prefs,[key]:!prefs[key]})) return;
         prefs[key]=!prefs[key];
+        if(key==='builtInVoice') PointPicker.action(prefs.builtInVoice?'localVoice':'systemVoice');
         if(key==='lowPower' || key==='adaptiveMap') atlas.power?.(prefs.lowPower,prefs.adaptiveMap);
         if(redraw) redraw();else update();
     },'Tắt');
@@ -910,7 +914,7 @@ async function packages() {
     const id=dialog('Bản đồ ngoại tuyến');
     const here=Walk.region([selected.point]);
     note((here?'Ghim trong vùng đi bộ '+Walk.labels[here]+'.':'Ghim ngoài vùng tính tuyến đi bộ.')+
-        ' Nền 2D giản lược, danh mục và lớp làn có sẵn. Chỉ tính tuyến đi bộ khi tất cả điểm ở cùng một trong 11 vùng trung tâm.');
+        ' Nền 2D giản lược, danh mục và lớp làn có sẵn. Ô tô và xe máy dùng mạng đường Việt Nam đóng gói sẵn. Đi bộ trong cùng một trong 11 vùng trung tâm. Lộ trình đường dài có thể cần chia nhỏ.');
     panel.append(row('map',Packs.offline?'Trở lại bản đồ trực tuyến':'Dùng nền ngoại tuyến','Tải lại bản đồ và đóng tuyến đang xem',()=>{
         if(tracking || checkingPack) return toast('Dừng hành trình hoặc chờ tải xong.');
         if(Packs.offline && !navigator.onLine) return toast('Hãy kết nối mạng trước.');
@@ -1083,7 +1087,9 @@ let manualEnd=null;
 async function routesFor(start,via,vehicle,priority,controller,status,forceLocal=false) {
     const end=selected.point, points=[start.point,...via.map(i=>i.point),end];
     const local=Walk.region(points);
-    if((forceLocal || Packs.offline) && (!local || vehicle!=='foot')) throw Error('outside walking area');
+    const motor=Trips.motor(vehicle);
+    forceLocal=forceLocal || (motor && prefs.offlineMotor) || !navigator.onLine;
+    if((forceLocal || Packs.offline) && !motor && (!local || vehicle!=='foot')) throw Error('outside walking area');
     const providers=Packs.offline || forceLocal?[]:vehicle==='car' && (prefs.avoidTolls||prefs.avoidHighways)?['Valhalla']:Trips.providers(vehicle,priority);
     for(const provider of providers) {
         if(controller.signal.aborted) break;
@@ -1093,12 +1099,35 @@ async function routesFor(start,via,vehicle,priority,controller,status,forceLocal
             if(wait>0) await new Promise(resolve=>setTimeout(resolve,Math.min(1100,wait)));
             if(controller.signal.aborted) break;
             lastRequest=Date.now();
-            const json=await request(Trips.url(vehicle,start.point,end,priority,provider,via,prefs),controller);
+            // A provider timeout must not cancel the user's local fallback.
+            const timeout=new AbortController(),stop=()=>timeout.abort();
+            controller.signal.addEventListener('abort',stop,{once:true});
+            let json;
+            try {json=await request(Trips.url(vehicle,start.point,end,priority,provider,via,prefs),timeout);}
+            finally {controller.signal.removeEventListener('abort',stop);}
             if(controller.signal.aborted) break;
             const list=Trips.parse(json,provider,vehicle,priority,start.point,end,via);
             if(prefs.lessTurns && priority==='smart') list.sort((a,b)=>a.score-b.score+.035*(a.steps.length-b.steps.length));
             return list;
         } catch(_) { /* Only retry a compatible profile. */ }
+    }
+    if(motor && !controller.signal.aborted) {
+        status('Ngoại tuyến · Đang tính đường '+Trips.modes[vehicle].toLowerCase()+' trên máy…');
+        return new Promise((resolve,reject)=>{
+            const worker=new Worker('drive.js');
+            const finish=({route,error})=>{
+                worker.terminate();clearTimeout(timer);
+                controller.signal.removeEventListener('abort',cancel);
+                if(route) resolve([{...route,stops:via.slice()}]);
+                else reject(Error(error || 'tile'));
+            };
+            const cancel=()=>finish({error:'cancelled'}),timer=setTimeout(()=>finish({error:'large'}),35000);
+            controller.signal.addEventListener('abort',cancel,{once:true});
+            worker.onerror=()=>finish({error:'tile'});
+            worker.onmessage=e=>finish(e.data);
+            const {avoidHighways,avoidTolls,lessTurns}=prefs;
+            worker.postMessage({mode:vehicle,points,priority,options:{avoidHighways,avoidTolls,lessTurns}});
+        });
     }
     if(vehicle==='foot' && local && !controller.signal.aborted) {
         status('Đang tìm đường đi bộ tại '+Walk.labels[local]+'…');
@@ -1135,14 +1164,20 @@ async function plan(start,local=false) {
         alternatives=list;
         routeStatus=preferences[priority]+' · '+list[0].provider+' / OpenStreetMap'+(Trips.motor(mode)?' · Chưa xét ùn tắc.':'');
         chooseRoute(start,list[0]);
-        if(route.provider==='Ngoại tuyến') toast('Tuyến đi bộ tham khảo · Kiểm tra lối vào và điều kiện thực tế. '+endpointNote(route),7000);
-    } catch(_) {
+        if(route.provider==='Ngoại tuyến') toast((Trips.motor(route.mode)?
+            'Tuyến ngoại tuyến · Đối chiếu biển báo và chiều đi thực tế. ':'Tuyến đi bộ tham khảo · Kiểm tra lối vào và điều kiện thực tế. ')+endpointNote(route),7000);
+    } catch(error) {
         if(id!==panelID) return;
         dialog('Chưa tìm được tuyến');
         const within=Walk.region([start.point,...stops.map(s=>s.point),selected.point]);
         const offline=Packs.offline || local || mode==='foot' && prefs.offlineWalk;
-        note(!offline?'Kiểm tra mạng và chọn lại điểm gần đường hơn.':
-            mode!=='foot'?'Ngoại tuyến chỉ hỗ trợ tính mới tuyến đi bộ.':
+        note(Trips.motor(mode)?({
+            snap:'Không có đường phù hợp sát ghim. Đặt điểm đi và đích trong 60 m, điểm dừng trong 35 m tính từ đường xe được đi.',
+            large:'Tuyến quá dài hoặc quá phức tạp để xử lý trên máy. Hãy chia thành các chặng ngắn hơn.',
+            tile:'Chưa đọc được dữ liệu đường xe trong ứng dụng.'
+        }[error.message] || 'Chưa có tuyến ngoại tuyến kết nối cho phương tiện này. Kiểm tra chiều đi, điểm dừng và tùy chọn tránh đường.'):
+            !offline?'Kiểm tra mạng và chọn lại điểm gần đường hơn.':
+            mode!=='foot'?'Chọn Ô tô, Xe máy hoặc Đi bộ để tính tuyến trên máy.':
             within?'Chưa có lối đi bộ kết nối trong vùng '+Walk.labels[within]+'. Hãy kiểm tra các điểm dừng và tùy chọn cầu thang.':
                 'Cần tất cả điểm trong cùng vùng trung tâm. Khu vực hỗ trợ gồm '+Object.values(Walk.labels).join(', ')+'.');
         panel.append(button('Chọn lại điểm đi','route',planner,'wide primary'),button('Tuyến đã lưu','save',library,'wide'));
@@ -1312,18 +1347,20 @@ function drawBadges(items) {
     }
     atlas.badges(visible);
 }
-let survey;
+let survey,trafficLinks;
 async function localAlerts(p,mode) {
-    const [traffic,roads,lanes]=await Promise.allSettled([
+    const [traffic,roads,lanes,linked]=await Promise.allSettled([
         survey || Packs.read('traffic.json'),
         Vietnam.speeds(p,mode),
-        Vietnam.lookup('r',p,2500).then(rows=>Vietnam.segments(rows,p,1100))
+        Vietnam.lookup('r',p,2500).then(rows=>Vietnam.segments(rows,p,1100)),
+        trafficLinks || fetch('drive/details.json').then(r=>r.json())
     ]);
+    trafficLinks=linked.value;
     if (traffic.status==='rejected' && roads.status==='rejected') throw Error('local data');
     survey=traffic.value;
     const points=Traffic.around(survey || {},p,20,Traffic.defaults,1200)
         .filter(i=>['camera','signal','sign','safety'].includes(Traffic.kinds[i.kind][0]) || i.kind==='limit')
-        .map(i=>({kind:i.kind,school:i.kind==='school',safety:Traffic.kinds[i.kind][0]==='safety',type:['camera','signal'].includes(Traffic.kinds[i.kind][0])?Traffic.kinds[i.kind][0]:'sign',
+        .map(i=>({kind:i.kind,ways:trafficLinks?.nodes?.[i.point.map(v=>Math.round(v*1e6)).join(',')],school:i.kind==='school',safety:Traffic.kinds[i.kind][0]==='safety',type:['camera','signal'].includes(Traffic.kinds[i.kind][0])?Traffic.kinds[i.kind][0]:'sign',
             point:i.point,direction:i.direction,name:Traffic.describe(i.kind,i.value)[0],id:i.kind+i.point.join(',')}));
     const local={points,roads:roads.value || [],lanes:lanes.value || []};
     if (City.inside(p)) {
@@ -1353,7 +1390,7 @@ async function loadAlerts(p) {
         local=await localAlerts(p,mode).catch(()=>null);
         if (id!==alertRequest) return;
         if (local) show(local,'Dữ liệu trên máy');
-        if (previewing || Packs.offline || !navigator.onLine) {
+        if (previewing || Packs.offline || route?.provider==='Ngoại tuyến' || !navigator.onLine) {
             if (!local) throw Error('offline');
             return;
         }
@@ -1421,10 +1458,11 @@ function locate(mode) {
     }
     if (mode==='follow') {
         dialog(route ? 'Bắt đầu dẫn đường' : 'Cảnh báo khi di chuyển');
-        note(Packs.offline?'Dùng GPS thật và dữ liệu đã lưu.':'GPS thật · Gửi tọa độ vùng lân cận đến Overpass để tìm cảnh báo.');
+        const local=Packs.offline || route?.provider==='Ngoại tuyến';
+        note(local?'Dùng GPS thật và dữ liệu đã lưu.':'GPS thật · Gửi tọa độ vùng lân cận đến Overpass để tìm cảnh báo.');
         const vehicle=garage.current(route?.mode);
         if(vehicle) note(vehicle.name+' · '+garage.due(vehicle)+'. Khi bật ghi hành trình, số km được cộng vào xe này.');
-        if(route && !Packs.offline) setting('auto','Tự tính lại tuyến','Gửi vị trí mới khi xác nhận lệch tuyến.');
+        if(route && (!local || Trips.motor(route.mode) || route.mode==='foot')) setting('auto','Tự tính lại tuyến',local?'Tính lại trên máy khi xác nhận lệch tuyến.':'Gửi vị trí mới khi xác nhận lệch tuyến.');
         setting('background','Tiếp tục khi tắt màn hình','Hiện thông báo để dừng phiên.');
         setting('record','Ghi hành trình riêng','Lưu tối đa 20 chuyến trên thiết bị.');
         if(route) setting('voiceTurns','Đọc hướng rẽ','Áp dụng với Giọng Việt.');
@@ -1543,7 +1581,7 @@ window.deviceFix = (lat,lon,speed,accuracy,previewAlong=null) => {
         recorder?.add(point,speed,accuracy,Date.now());
         if(turn && !turn.off && !turn.ambiguous && accuracy<=15 && turn.gap<=10)
             for(const step of route.steps) if(step.via && step.along<=turn.along+6 && Roads.distance(step.point,point)<25) passed=Math.max(passed,step.via);
-        if(turn && prefs.auto && !Packs.offline && !rerouting && recover(turn,point,accuracy,Date.now())) recalculate();
+        if(turn && prefs.auto && (!Packs.offline || Trips.motor(route.mode) || route.mode==='foot') && !rerouting && recover(turn,point,accuracy,Date.now())) recalculate();
     }
     document.body.classList.toggle('navigating',!!route);
     if (mode==='follow') {
@@ -1592,7 +1630,7 @@ function soundPanel() {
     function refresh() {
         for (const b of options.children) b.setAttribute('aria-pressed',String(b.dataset.mode===audioMode));
         utilities.hidden=audioMode!=='voice';
-        hint.textContent=audioMode==='voice'?'Đọc tốc độ và giới hạn khi vượt tốc độ. Dùng tiếng bíp nếu máy thiếu giọng Việt ngoại tuyến.':
+        hint.textContent=audioMode==='voice'?'Đọc tốc độ và giới hạn khi vượt tốc độ. Dùng giọng có sẵn trong ứng dụng nếu máy thiếu giọng Việt. Giọng có sẵn đọc thao tác chính, không đọc tên đường.':
             audioMode==='tone'?'Phát tiếng bíp khi vượt tốc độ, gần biển hoặc camera.':'Chỉ hiện cảnh báo trên màn hình.';
     }
     for (const [mode,[glyph,text]] of Object.entries(sounds)) {
@@ -1602,6 +1640,8 @@ function soundPanel() {
     }
     refresh();
     panel.append(options,hint,utilities);
+    setting('builtInVoice','Luôn dùng giọng có sẵn','Đọc tiếng Việt ngay cả khi máy chưa cài giọng hệ thống.');
+    setting('previewVoice','Đọc thử khi mô phỏng','Chỉ đọc chỉ dẫn rẽ, không phát cảnh báo tốc độ giả.');
     setting('shortVoice','Chỉ dẫn ngắn','Đọc thao tác và khoảng cách, bỏ tên đường.');
     setting('earlyVoice','Nhắc rẽ sớm','Tăng khoảng cách nhắc lần đầu theo tốc độ.');
     setting('keyAlerts','Giảm lời nhắc phụ','Ưu tiên tốc độ, camera và các điểm cần chú ý ở gần.');
@@ -1722,7 +1762,7 @@ function guide({point,speed,accuracy,turn,before}) {
     if (good) main.append(element('b','turnDistance',km(turn.next)));
     main.append(element('h3','',title));
     const banner=pair('banner',icon(good?arrow(turn.step):turn && turn.arrived?'pin':'locate'),main);
-    if (turn?.off && !turn.uncertain && accuracy<=16 && !previewing && !rerouting && (!Packs.offline || route.mode==='foot'))
+    if (turn?.off && !turn.uncertain && accuracy<=16 && !previewing && !rerouting && (!Packs.offline || Trips.motor(route.mode) || route.mode==='foot'))
         main.append(button('Tính lại tuyến','route',recalculate,'wide'));
     const parts=[banner];
     if (good && turn.after && !turn.ambiguous) parts.push(pair('then',element('span','','Sau đó'),icon(arrow(turn.after)),
@@ -1730,10 +1770,10 @@ function guide({point,speed,accuracy,turn,before}) {
     if (good && motor && accuracy<=10 && atlas.local.lanesEnabled()) {
         const segments=fresh ? alerts.lanes || [] : [];
         const hint=Vietnam.hint(segments,turn,route.line);
-        const lanes=Roads.approachingLanes(route,turn,accuracy);
+        const lanes=Roads.approachingLanes(route,turn,accuracy,Vietnam.approachArrows(turn.step));
         if (Vietnam.confirms(segments,turn,route.line,lanes,hint)) {
             const board=element('div','junctionLanes');
-            board.append(element('span','','Làn theo tuyến · '+km(turn.next)));
+            board.append(element('span','',(route.provider==='Ngoại tuyến'?'Hướng làn tham khảo · ':'Làn theo tuyến · ')+km(turn.next)));
             const strip=element('div','laneOptions');
             for (const lane of lanes) {
                 const item=element('b',lane.valid?'suitable':'',lane.text);
@@ -1768,9 +1808,10 @@ function guide({point,speed,accuracy,turn,before}) {
     if (limit) gauges.append(element('b','roundLimit',limit));
     parts.push(stop,gauges);
     card.replaceChildren(...parts);
-    const actions=voicePlan.update({now:performance.now(),speed,accuracy,turn,near,mode:audioMode,
-        prefs,reading,preview:previewing,endGap:route?.endGap});
-    for(const action of actions) PointPicker.action(action);
+    const demo=previewing && prefs.previewVoice && audioMode==='voice' && route && !route.replayOnly;
+    const actions=voicePlan.update({now:performance.now(),speed,accuracy,turn,near:demo?[]:near,mode:audioMode,
+        prefs,reading,preview:previewing && !demo,endGap:route?.endGap});
+    for(const action of actions) PointPicker.action(demo && action.startsWith('guide:')?'demo:'+action.slice(6):action);
 }
 function fines() {
     dialog('Tra cứu phạt nguội');
@@ -1802,6 +1843,7 @@ window.mockChanged = (active,localFix) => {
     if (!tracking && (simulated || wasLocal)) atlas.user(simulated?.point || null);
 };
 window.initExplore = (lat,lon,active,localFix) => {
+    PointPicker.action(prefs.builtInVoice?'localVoice':'systemVoice');
     const point=[lon,lat], previous=read('selection');
     selected=previous.point && same(previous,{point}) ? previous : place(point);
     window.mockChanged(active,localFix);
