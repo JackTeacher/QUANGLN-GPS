@@ -8,6 +8,7 @@
 
 | Phiên bản | Mã Android | Trạng thái |
 | --- | --- | --- |
+| 1.5.8 | 22 | Tìm toàn quốc trên máy, chỗ đỗ xe, quản lý dữ liệu cá nhân |
 | 1.5.7 | 21 | Đối chiếu tuyến, làn trước giao lộ và giới hạn tốc độ trên máy |
 | 1.5.6 | 20 | Hành trình, dẫn đường nhiều điểm và ngoại tuyến thử nghiệm |
 | 1.5.5 | 19 | Tự hiện thông báo bản mới khi mở ứng dụng |
@@ -27,6 +28,14 @@
 
 Nhánh `main` có thể có tính năng mới hơn APK công khai. Các bản trước 1.0.2 chưa có lịch sử mã nguồn trong kho này.
 
+## Tiện ích từ bản 1.5.8
+
+- Trong **Tìm địa điểm**, chọn **Việt Nam · trên máy** trước khi gõ. Nhập tối thiểu 3 ký tự, chẳng hạn `cho ben thanh`. Ứng dụng đọc danh mục khi cần và nhớ chế độ tìm. Danh sách gồm tối đa 30 kết quả trong nhóm khớp nhất, xếp từ gần đến xa theo đường thẳng. Dữ liệu trên máy có thể thiếu tên, địa chỉ hoặc số nhà. Chế độ này áp dụng cho tìm kiếm. Bản đồ nền và tính tuyến có cài đặt mạng riêng.
+- Mở **Đã lưu → Chỗ đỗ xe**. Lưu một điểm bằng GPS thật với sai số báo về tối đa 25 m hoặc dùng ghim thủ công. Ghi tầng và ô đỗ. Lúc quay lại, mở **Tìm xe đã đỗ** rồi đo khoảng cách. Cần bấm đo lại sau khi di chuyển. Hướng địa lý và khoảng cách đường thẳng không thể hiện lối đi, vật cản hoặc độ cao. Chọn **Đã lấy xe** để xóa.
+- Trong **Đã lưu → Dữ liệu cá nhân**, kiểm tra dung lượng sáu nhóm, tắt lưu mục gần đây hoặc chọn nhóm cần xóa. Ghim đang chọn, bản sao ở nhóm khác, tùy chọn và tệp GPX đã xuất vẫn còn. GPX rút gọn giữ đoạn liên tục dài nhất ngoài hai vùng 200 m. Vẫn có thể nhận ra lộ trình.
+
+Xem [đánh giá và kế hoạch kiểm chứng](docs/DANH-GIA-1.5.8.md). Chạy `python tools/audit_map.py` để đối chiếu các số liệu và `node tests/personal.test.js` để kiểm tra tiện ích.
+
 ## Độ chính xác khi dẫn đường từ bản 1.5.7
 
 - Ứng dụng kiểm tra hình học từng lượt rẽ và độ dịch chuyển giữa các lần định vị. Một lần GPS nhảy xa cần được xác nhận lại. Nếu tuyến tính lại về muộn, ứng dụng kiểm tra vị trí hiện tại trên phần đầu tuyến mới và các điểm dừng còn lại.
@@ -41,7 +50,7 @@ Mở **Hành trình** trên bản đồ hoặc **Đã lưu → Hành trình củ
 
 - **Chỉ đường** hỗ trợ tối đa 5 điểm dừng theo thứ tự. Các điểm được gửi đến nhà cung cấp khi tính trực tuyến. Tùy chọn hạn chế phí hoặc cao tốc dành cho ô tô sẽ ưu tiên dùng Valhalla và không bảo đảm tránh hết. **Các bước** có mục lưu, xuất GPX và tìm điểm dừng gần 30 km đầu tuyến. Chọn điểm để tính lại và xem chênh lệch thời gian trước khi đổi. Xe buýt vẫn chỉ tra cứu hai đầu trong ứng dụng ngoài.
 - Bật **Tự tính lại tuyến** để gửi vị trí mới khi lệch liên tục ít nhất 4,5 giây, GPS có sai số báo cáo tối đa 16 m và có di chuyển. Khoảng chờ sau mỗi lần tự yêu cầu là 30 giây. Nếu muốn tự kiểm tra trước, giữ tùy chọn này tắt. **Giọng Việt** dùng giọng ngoại tuyến trên máy. Tắt **Đọc hướng rẽ** để chỉ nghe cảnh báo.
-- **Ghi hành trình** mặc định tắt. Khi bật, lưu tối đa 20 chuyến GPS thật sau khi kết thúc, tối đa 5.000 điểm mỗi chuyến. Ghi khi di chuyển nên có thể bỏ qua đoạn dừng và đoạn mất tín hiệu. Thống kê và mốc bảo dưỡng dùng các chuyến còn lưu. Lưu riêng tối đa 12 tuyến tùy dung lượng. Tệp GPX được chọn bằng Android, nhập một chặng tối đa 4 MB và 30.000 điểm. Khi xuất rút gọn, app bỏ điểm trong 200 m ở hai đầu. Tệp vẫn có thể tiết lộ vị trí cá nhân.
+- **Ghi hành trình** mặc định tắt. Khi bật, lưu tối đa 20 chuyến GPS thật sau khi kết thúc, tối đa 5.000 điểm mỗi chuyến. Ghi khi di chuyển nên có thể bỏ qua đoạn dừng và đoạn mất tín hiệu. Thống kê dùng các chuyến còn lưu. Từ 1.5.8, số mét ô tô và xe máy được cộng dồn khi chuyến cũ tự bị loại. Chuyến đã mất trước nâng cấp không thể khôi phục. Xóa toàn bộ nhật ký cũng xóa số km bảo dưỡng. Lưu riêng tối đa 12 tuyến tùy dung lượng. Tệp GPX được chọn bằng Android, nhập một chặng tối đa 4 MB và 30.000 điểm. Khi xuất rút gọn, app giữ đoạn liên tục dài nhất nằm ngoài bán kính 200 m quanh hai đầu. Tệp vẫn có thể tiết lộ vị trí cá nhân.
 - Chạm tên điểm đến → **Lối vào gần ghim** để kiểm tra cổng hoặc tự lưu ghim. Cổng gần đó có thể thuộc địa chỉ khác. **Ghi chú bản đồ** chỉ lưu riêng, không ảnh hưởng chỉ dẫn.
 - Khi mô phỏng tuyến, mở **Các bước** để tạm dừng, thay tốc độ, tua đến lượt rẽ, thử mất GPS hoặc dừng mô phỏng ở đèn. Dừng 5 giây là kịch bản thử, không thể hiện pha đèn thực.
 - **Bản đồ ngoại tuyến** dùng nền giản lược theo các đường đã có dữ liệu. Đi bộ thử nghiệm trong các khung trung tâm ghi trong [build_walk.py](tools/build_walk.py). Điểm ghim có thể cách nút đường tới 80 m. Bản thử chưa kiểm tra hết vỉa hè, lối qua đường và hạn chế theo giờ. Đối chiếu điều kiện thực tế trước khi đi. Xe cơ giới vẫn cần mạng để tính tuyến mới. Không có nguồn giao thông trực tiếp.

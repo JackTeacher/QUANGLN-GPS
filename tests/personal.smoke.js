@@ -1,0 +1,99 @@
+'use strict';
+
+// Browser-only check. No APK, phone, personal profile or external service required.
+const {chromium}=require(process.env.PLAYWRIGHT_DIR || 'playwright-core');
+const fs=require('node:fs'),path=require('node:path'),http=require('node:http');
+const assert=require('node:assert/strict');
+const root=path.resolve(__dirname,'../app/src/main/assets/map');
+const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json'};
+const server=http.createServer((req,res)=>{
+    const file=path.resolve(root,'.'+req.url.split('?')[0]);
+    if(!file.startsWith(root+path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
+        res.writeHead(404);res.end();return;
+    }
+    res.setHeader('Content-Type',types[path.extname(file)]||'application/octet-stream');
+    fs.createReadStream(file).pipe(res);
+});
+
+async function check(browser,offline) {
+    const page=await browser.newPage({viewport:offline?{width:384,height:790}:{width:335,height:660}});
+    page.setDefaultTimeout(20000);
+    const errors=[],requests=[];
+    page.on('pageerror',error=>errors.push(error.message));
+    await page.route('https://**/*',route=>{
+        requests.push(route.request().url());
+        return route.abort();
+    });
+    await page.addInitScript(flag=>{
+        window.calls=[];
+        window.PointPicker=new Proxy({canLocate:()=>false,action:k=>window.calls.push(k)},
+            {get:(obj,k)=>obj[k]||(()=>{})});
+        localStorage.setItem('offline',JSON.stringify(flag));
+    },offline);
+    await page.goto('http://127.0.0.1:'+server.address().port+'/index.html');
+    await page.evaluate(dark=>{
+        window.startMap(10.762,106.681,10.762,106.681,16,'liberty',2);
+        window.initExplore(10.762,106.681,false,null);
+        window.systemTheme(dark);
+    },!offline);
+    const click=text=>page.getByText(text,{exact:true}).first().click();
+    const fix=accuracy=>page.evaluate(a=>window.deviceFix(10.762,106.681,0,a),accuracy);
+    const note=page.getByLabel('Ghi chú chỗ đỗ xe');
+    const stored=key=>page.evaluate(k=>localStorage.getItem(k),key);
+    await page.click('#saved');
+    await click('Chỗ đỗ xe');
+    await click('Lưu GPS hiện tại');
+    await click('Hủy');
+    assert.equal(await page.evaluate(()=>window.calls.at(-1)),'stop');
+    await click('Lưu GPS hiện tại');
+    await fix(50);
+    assert.match(await page.innerText('#panel'),/GPS chưa đủ chính xác/);
+    if(offline) {
+        await click('Lưu GPS hiện tại');await fix(7);
+    } else await click('Dùng ghim đang chọn');
+    await note.fill('Hầm B2, ô A17');
+    await click('Lưu vị trí');
+    assert.equal(JSON.parse(await stored('parkingSpot')).accuracy,offline?7:null);
+    await click('Sửa ghi chú');await note.fill('B2');await click('Lưu ghi chú');
+    await page.evaluate(()=>window.mockChanged(true,{point:[106,10]}));
+    await click('Đo khoảng cách tới xe');
+    assert.equal(await page.innerText('#heading'),'Chỗ đỗ xe');
+    await page.evaluate(()=>window.mockChanged(false,null));
+    await click('Đo khoảng cách tới xe');
+    await page.evaluate(()=>window.deviceFix(10.761,106.681,0,6));
+    assert.match(await page.innerText('#panel'),/111 m/);
+    await click('Đi bộ tới xe');
+    assert.equal(await page.innerText('.transport button[aria-pressed=true]'),'Đi bộ');
+    await page.click('#close');await page.click('#saved');
+    await click('Dữ liệu cá nhân');await click('Không lưu mục gần đây');
+    const parking=page.getByLabel('Chỗ đỗ xe',{exact:false}).first();
+    await parking.check();await click('Xóa 1 nhóm đã chọn');await click('Hủy');
+    assert.ok(await stored('parkingSpot'));
+    await parking.check();await click('Xóa 1 nhóm đã chọn');await click('Xác nhận xóa');
+    assert.equal(await stored('parkingSpot'),null);
+    await page.click('#close');await page.click('#search');
+    await click('Việt Nam · trên máy');
+    const input=page.locator('.lookup input');
+    await input.fill('hoan kiem');await page.waitForTimeout(410);
+    await input.fill('cho ben thanh');
+    await page.locator('.placeText b').filter({hasText:'Chợ Bến Thành'}).first().waitFor();
+    assert.equal(await page.locator('.placeText b').first().innerText(),'Chợ Bến Thành');
+    await page.locator('.suggestion button').first().click();
+    assert.equal(await stored('recent'),null);
+    await page.click('#search');
+    assert.equal(await page.getByText('Việt Nam · trên máy',{exact:true}).getAttribute('aria-pressed'),'true');
+    assert.ok(!requests.some(url=>url.includes('photon')));
+    assert.deepEqual(errors,[]);
+    await page.close();
+    console.log('Browser UI passed, offline =',offline);
+}
+server.listen(0,'127.0.0.1',async()=>{
+    let browser;
+    try {
+        browser=await chromium.launch({executablePath:process.env.CHROME_PATH,headless:true,
+            args:['--enable-unsafe-swiftshader']});
+        for(const offline of [true,false]) await check(browser,offline);
+    } catch(error) {
+        console.error(error);process.exitCode=1;
+    } finally {if(browser) await browser.close();server.close();}
+});

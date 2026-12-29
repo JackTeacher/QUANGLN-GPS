@@ -18,7 +18,7 @@ const Trips = (() => {
             return parts.every(word=>label.includes(word));
         });
     }
-    function nearest(items, center) {
+    function nearest(items, center, maximum=Infinity) {
         const sorted = items.filter(i=>i && i.name && geo.valid(i.point))
             .map(i=>({...i,gap:geo.distance(center,i.point)})).sort((a,b)=>a.gap-b.gap);
         const result=[], groups=new Map();
@@ -32,6 +32,7 @@ const Trips = (() => {
             group.push(item);
             groups.set(name,group);
             result.push(item);
+            if(result.length>=maximum) break;
         }
         return result;
     }

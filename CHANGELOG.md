@@ -3,6 +3,14 @@
 Các phiên bản được xếp từ mới đến cũ. Mã Android (`versionCode`) dùng để xác định thứ tự cập nhật khi cài APK.
 Bạn có thể đối chiếu các bản đã phát hành tại [GitHub Releases](https://github.com/JackTeacher/QUANGLN-GPS/releases).
 
+## 1.5.8 — Mã Android 22
+
+- Thêm tìm kiếm **Việt Nam · trên máy** theo tên, danh mục và địa chỉ có sẵn. Hỗ trợ gõ không dấu, ưu tiên đúng cụm từ và sắp theo khoảng cách trong nhóm phù hợp nhất.
+- Thêm **Chỗ đỗ xe** trong Đã lưu. Lưu GPS thật hoặc ghim, ghi số tầng và ô đỗ, đo lại khoảng cách, xem hướng và mở chỉ đường đi bộ.
+- Thêm **Dữ liệu cá nhân** để xem dung lượng ước tính, tắt ghi địa điểm gần đây và xóa riêng từng nhóm sau khi xác nhận.
+- GPX rút gọn chỉ giữ đoạn liên tục dài nhất ngoài vùng 200 m quanh hai đầu, tránh nối lại qua vị trí đã ẩn.
+- Giữ tổng quãng đường bảo dưỡng khi nhật ký tự loại chuyến cũ sau mốc 20 chuyến. Thêm xác nhận trước khi đặt lại.
+
 ## 1.5.7 — Mã Android 21
 
 - Kiểm tra vị trí từng lượt rẽ trên tuyến, lọc bước nhảy GPS và hạn chế báo đến đích từ đường bên cạnh. Khi tính lại, kiểm tra vị trí mới nhất để tránh ghép vào chặng xa hoặc bỏ qua điểm dừng.

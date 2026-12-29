@@ -383,3 +383,15 @@ form button { width:48px; color:white; background:var(--pine); }
 .stick button:nth-child(6) {grid-column:3;grid-row:4;font-size:13px;}
 .stick small {grid-column:1/4;text-align:center;}
 #panel .actions button {min-width:0;white-space:normal;line-height:1.25;}
+.searchRegions { display:flex; gap:4px; flex:none; border-radius:15px; background:var(--soft); padding:4px; margin:0 4px 8px; }
+.searchRegions button { background:transparent; flex:1; min-width:0; font-size:13px; line-height:1.2; padding:4px; color:var(--gray); min-height:39px; }
+.searchRegions button[aria-pressed=true] { color:white; background:#086254; box-shadow:0 2px 4px #08282524; border-radius:12px; }
+.night .searchRegions button[aria-pressed=true] { color:#082e26; background:var(--pine); }
+#panel .parkingCard strong { overflow-wrap:anywhere; font-size:25px; }
+#panel .parkingNote { width:100%; background:var(--soft); color:var(--ink); padding:14px; border:1px solid var(--border); border-radius:12px; margin:10px 0; }
+#panel .dataGroup { min-height:50px; border-bottom:1px solid var(--border); }
+.dataGroup span { flex:1; font-weight:500; }
+.dataGroup small { text-align:right; font-variant-numeric:tabular-nums; }
+#panel .danger { color:#a12c27; background:#ffe8e5; }
+.night #panel .danger { color:#ffbeb7; background:#502824; }
+#panel .danger:disabled { opacity:.55; }

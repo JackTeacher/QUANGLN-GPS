@@ -36,6 +36,27 @@ const Journey=(()=>{
         const litres=metres*fuel/100000;
         return 'Ước tính '+litres.toFixed(2).replace('.',',')+' l · '+Math.round(litres*price).toLocaleString('vi-VN')+' đ';
     }
+    // Keep a single distance subtotal with the oldest retained trip, so
+    // rotation, reset and removal of the entire journal each need one write.
+    function motorDistance(entry,since) {
+        return entry.started>since && ['car','scooter'].includes(entry.mode) &&
+            Number.isFinite(entry.distance) && entry.distance>0 ? entry.distance : 0;
+    }
+    function carried(trips,since) {
+        const old=trips.at(-1)?.serviceCarry;
+        return old?.since===since && Number.isFinite(old.metres) && old.metres>0?old.metres:0;
+    }
+    function serviceDistance(trips,since=0) {
+        return trips.reduce((sum,t)=>sum+motorDistance(t,since),carried(trips,since));
+    }
+    function updateJournal(trips,entry,since=0,deleted=null) {
+        let metres=carried(trips,since);
+        const kept=trips.filter(t=>t!==deleted).map(({serviceCarry,...trip})=>trip);
+        if(entry) kept.unshift(entry);
+        for(const old of kept.splice(20)) metres+=motorDistance(old,since);
+        if(kept.length && metres) kept[kept.length-1]={...kept.at(-1),serviceCarry:{since,metres}};
+        return kept;
+    }
     function recorder(mode,started) {
         let last=null,distance=0,max=0,seconds=0;
         const points=[];
@@ -67,8 +88,22 @@ const Journey=(()=>{
             points.map(([x,y])=>'<trkpt lat="'+y+'" lon="'+x+'"/>').join('\n')+'</trkseg></trk></gpx>';
     }
     function trimmed(points,margin=200) {
-        if(!points.length) return [];
-        return points.filter(p=>R.distance(p,points[0])>margin && R.distance(p,points.at(-1))>margin);
+        if(!points.length || !Number.isFinite(margin) || margin<0 || !points.every(R.valid)) return [];
+        const ends=[points[0],points.at(-1)];
+        // GPX joins consecutive points. Never reconnect across an excluded
+        // neighbourhood, even when both recorded fixes are outside it.
+        let start=0,best=[],longest=-1,length=0;
+        for(let i=0;i<points.length;i++) {
+            const p=points[i];
+            if(ends.some(end=>R.distance(p,end)<=margin)) {start=i+1;length=0;continue;}
+            if(i>start) {
+                const segment=[points[i-1],p];
+                if(ends.some(end=>R.project(end,segment).gap<=margin)) {start=i;length=0;}
+                else length+=R.distance(...segment);
+            }
+            if(length>longest) {best=[start,i+1];longest=length;}
+        }
+        return best.length?points.slice(...best):[];
     }
     function typo(query,name) {
         if(query.length<5 || Math.abs(query.length-name.length)>1 || /\d/.test(query)) return false;
@@ -82,6 +117,6 @@ const Journey=(()=>{
         return true;
     }
 
-    return {deviation,speech,tripCost,recorder,track,gpx,trimmed,typo};
+    return {deviation,speech,tripCost,serviceDistance,updateJournal,recorder,track,gpx,trimmed,typo};
 })();
 if(typeof module!=='undefined') module.exports=Journey;
