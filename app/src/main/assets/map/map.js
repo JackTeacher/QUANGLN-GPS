@@ -265,12 +265,33 @@ window.startMap = function (lat, lon, centerLat, centerLon, zoom, style, mode) {
             }
         }
     };
-    let lowPower=false;
-    window.atlas.power=enabled=>{
-        lowPower=enabled;
-        if(enabled) stopOrbit();
+    let lowPower=false,adaptive=true,reduced=false;
+    const slow=Relief.frameBudget();
+    function quality() {
+        const ratio=Math.min(window.devicePixelRatio,lowPower?1:reduced?1.25:2);
+        if (map.setPixelRatio && map.getPixelRatio()!==ratio) map.setPixelRatio(ratio);
+        orbit.hidden=mode!==5 || lowPower || reduced;
+        if(lowPower || reduced) stopOrbit();
         updateLayers();
+    }
+    window.atlas.power=(enabled,auto=true)=>{
+        lowPower=!!enabled;adaptive=auto;
+        reduced=false;
+        slow(0,false);
+        quality();
     };
+    map.on('render',()=>{
+        const sample=adaptive && !lowPower && !reduced && styleReady && mode>=4 &&
+            !routeLine.length && !document.hidden && map.isMoving();
+        if(slow(performance.now(),sample)) {
+            reduced=true;
+            requestAnimationFrame(()=>{
+                if(!reduced) return;
+                quality();
+                window.mapNotice?.('Đã giảm chi tiết để bản đồ mượt hơn.',3000);
+            });
+        }
+    });
     let groups, terrainFailed=false, overview=false, orbiting=false;
     let towers=[];
     function frame(point, zoom) {
@@ -307,13 +328,13 @@ window.startMap = function (lat, lon, centerLat, centerLon, zoom, style, mode) {
     new MutationObserver(refreshTraffic).observe(document.querySelector('#viewport'),{attributes:true,attributeFilter:['class']});
     function updateLayers() {
         if (!styleReady) return;
-        const terrain=!lowPower && !terrainFailed && !routeLine.length && (mode>=4 || (mode===3 && currentStyle==='topo'));
-        const visible=Relief.visibility(mode,lowPower?{...options,buildings:false}:options,routeLine.length>0,terrain);
+        const terrain=!lowPower && !reduced && !terrainFailed && !routeLine.length && (mode>=4 || (mode===3 && currentStyle==='topo'));
+        const visible=Relief.visibility(reduced?3:mode,lowPower?{...options,buildings:false}:options,routeLine.length>0,terrain);
         for (const [key,ids] of Object.entries(groups)) for (const id of ids) {
             const visibility=visible[key]?'visible':'none';
             if (map.getLayoutProperty(id,'visibility')!==visibility) map.setLayoutProperty(id,'visibility',visibility);
         }
-        const dark=darkBase(currentStyle), enhanced=!lowPower && mode>=4 && !routeLine.length;
+        const dark=darkBase(currentStyle), enhanced=!lowPower && !reduced && mode>=4 && !routeLine.length;
         const hour=new Date().getHours(), daylight=Math.max(0,Math.sin((hour-6)*Math.PI/12));
         map.setLight({anchor:'map',position:[1.3,90+Math.max(0,Math.min(12,hour-6))*15,78-45*daylight],
             color:dark || !daylight?'#cee4ff':daylight<.48?'#ffd69b':'#fff3dc',intensity:enhanced ? .30+.23*daylight:.36});
@@ -366,7 +387,8 @@ window.startMap = function (lat, lon, centerLat, centerLon, zoom, style, mode) {
         scene.hidden=expand.hidden=mode<4;
         document.querySelector('#viewport').classList.toggle('scenic',mode>=4);
         if (mode<4 && document.body.classList.contains('immersive')) fullscreen(false);
-        orbit.hidden=mode!==5;
+        reduced=false;slow(0,false);
+        orbit.hidden=mode!==5 || lowPower;
         setOverview(mode>=4 && map.getZoom()<14);
         if (mode>2) {
             map.setMaxPitch(mode===5?75:65);
@@ -378,7 +400,7 @@ window.startMap = function (lat, lon, centerLat, centerLon, zoom, style, mode) {
             map.touchPitch.disable();
             map.dragRotate.disable();
         }
-        updateLayers();
+        quality();
         const view=initial || routeLine.length ? {...Relief.views[mode]} : Relief.camera(mode,map.getZoom(),overview);
         if (view.zoom) view.zoom=frame(map.getCenter().toArray(),view.zoom);
         if (routeLine.length) view.pitch=Math.min(view.pitch,45);

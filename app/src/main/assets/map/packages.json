@@ -2049,6 +2049,22 @@
    7322,
    "500fbcd8049fa31d444fae013750045d67a27ce624b047ce8a94d79008d37288"
   ],
+  "walk_bienhoa.json": [
+   1608550,
+   "194b38a5ffe73bb28e1e8dba9cf012005d1e1c4d3b83660c5c0e1472f73e7301"
+  ],
+  "walk_buonmathuot.json": [
+   620590,
+   "54dced77f47723d0e2948bbfb68973454ded7b70fdef80d8f0341c15ce0c1706"
+  ],
+  "walk_cantho.json": [
+   765825,
+   "f1e5db3eeb167a9ed5a448b6aeca3506eba0c7f8252b804b85031f52a15f39a4"
+  ],
+  "walk_dalat.json": [
+   849440,
+   "3319f5254c8ffafa29ad1f060066284e8f2789dd301537b636393409e7aee221"
+  ],
   "walk_danang.json": [
    1041883,
    "175982762ba8b7bdbbeb91209dbabc4b237796dddd8152bb25d8346e4b3f0361"
@@ -2057,13 +2073,29 @@
    526581,
    "b08cc07bba5a8c420f74f15ef4ed15e5cee98bbe8ec81812c25a32afd3191024"
   ],
+  "walk_haiphong.json": [
+   1346632,
+   "1a35441729a035243a587dd8bb70dd1fe9da967aa99693bd64c51efec0fdc604"
+  ],
   "walk_hanoi.json": [
    2896733,
    "7784fff95f0a4321f3ceea5af4b27069996052fcead68407f75a7075923b714a"
   ],
+  "walk_hue.json": [
+   1106987,
+   "f7c6d058c837ee47640078cd6c4db3ae3f087b990f917c69a051a04fa98e34b8"
+  ],
+  "walk_nhatrang.json": [
+   886146,
+   "829ceee2326a64852af668bd1aeaeff84386d252aecee9c2edd50241b3256ef3"
+  ],
   "walk_saigon.json": [
    4290540,
    "465ca9602737791701d75c1290f7d7a7b22b606b1efdb3d66850b37f3fb6d540"
+  ],
+  "walk_vungtau.json": [
+   664855,
+   "110f28eedae959e2210e8933236c79d88549c5c14a93c658e82a6b5cfa938192"
   ]
  }
 }

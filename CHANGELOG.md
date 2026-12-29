@@ -3,6 +3,13 @@
 Các phiên bản được xếp từ mới đến cũ. Mã Android (`versionCode`) dùng để xác định thứ tự cập nhật khi cài APK.
 Bạn có thể đối chiếu các bản đã phát hành tại [GitHub Releases](https://github.com/JackTeacher/QUANGLN-GPS/releases).
 
+## 1.6.2 — Mã Android 26
+
+- Thêm đi bộ ngoại tuyến tại trung tâm Hải Phòng, Huế, Nha Trang, Đà Lạt, Vũng Tàu, Cần Thơ, Buôn Ma Thuột và Biên Hòa. Hiển thị vùng của ghim và bổ sung gói đường đi bộ khi cập nhật khu vực.
+- Tính đường bằng mảng cạnh theo chiều đi. Cho phép kết thúc ở cuối đường đi bộ một chiều, giữ tùy chọn tránh cầu thang và kiểm tra các điểm dừng.
+- Giới hạn bộ nhớ đệm nền 2D, ngừng hoạt ảnh di chuyển khi màn hình bản đồ bị ẩn. Thêm tự giảm chi tiết khi kéo bản đồ 4D/5D bị chậm liên tục. Chế độ tiết kiệm pin giảm cả độ phân giải và hiệu ứng.
+- Chỉ tính tuyến mới ngoại tuyến cho đi bộ trong cùng vùng hỗ trợ. Chưa đo thời lượng pin và nhiệt độ trên thiết bị thật.
+
 ## 1.6.1 — Mã Android 25
 
 - Sắp thứ tự lời nhắc theo tốc độ, khoảng cách, lượt rẽ sắp đến và loại cảnh báo. Ưu tiên cảnh báo vượt tốc độ, hủy chỉ dẫn đã qua hoặc khi vị trí không còn tin cậy.

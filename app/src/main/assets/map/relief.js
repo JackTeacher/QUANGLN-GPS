@@ -92,6 +92,18 @@ const Relief = (() => {
             'text-size':['interpolate',['linear'],['zoom'],17,10,20,13]}),true);
         return groups;
     }
+    // Count consecutive slow rendering while moving, ignoring idle time and
+    // large gaps when Android pauses the WebView.
+    function frameBudget() {
+        let last=null,late=0;
+        return (now,moving)=>{
+            const dt=last===null?0:now-last;
+            last=moving?now:null;
+            if(!moving || dt<=0 || dt>600) late=0;
+            else late=dt>=50?late+1:Math.max(0,late-2);
+            return late>=10;
+        };
+    }
     function visibility(mode,options,route,terrain) {
         const detailed=mode>=4 && !route;
         const texture=mode===5 && options.buildings && !route;
@@ -156,6 +168,6 @@ const Relief = (() => {
         if (f.housenumber) return {point,name:'Số '+f.housenumber,address:'Số nhà trên OpenStreetMap'};
         return null;
     }
-    return {tower,frame,addTowers,defaults,views,camera,detailLayers,visibility,facade,sky,picked};
+    return {tower,frameBudget,frame,addTowers,defaults,views,camera,detailLayers,visibility,facade,sky,picked};
 })();
 if (typeof module!=='undefined') module.exports=Relief;

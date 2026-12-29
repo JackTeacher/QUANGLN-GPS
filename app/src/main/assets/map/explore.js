@@ -670,7 +670,7 @@ function planner() {
             order.append(b);
         });
         panel.append(order);
-        if(mode==='foot' && !Packs.offline) setting('offlineWalk','Đi bộ ngoại tuyến','Thử nghiệm ở ba vùng trung tâm · Chỉ dùng mạng đường đã lưu.',planner);
+        if(mode==='foot' && !Packs.offline) setting('offlineWalk','Đi bộ ngoại tuyến','Thử nghiệm tại 11 khu vực · Chỉ dùng mạng đường đã lưu.',planner);
         for(const [i,item] of stops.entries()) panel.append(row('pin',(i+1)+'. '+item.name,'Chạm để bỏ điểm dừng',()=>{stops.splice(i,1);planner();},'Bỏ'));
         if(stops.length<5) panel.append(row('pin','Thêm điểm dừng','Tối đa 5 điểm theo thứ tự',stopPicker));
         if(mode==='car' && !Packs.offline) {
@@ -735,7 +735,7 @@ function routeList() {
     panel.append(button('Đổi phương tiện hoặc ưu tiên','map',planner,'wide'));
     if (Trips.motor(route.mode)) note('Tiết kiệm nhiên liệu là ước tính tương đối giữa các tuyến, tùy xe và điều kiện chạy.');
 }
-const prefs={signalSound:true,auto:false,voiceTurns:true,record:false,background:false,...read('journeySettings')};
+const prefs={adaptiveMap:true,signalSound:true,auto:false,voiceTurns:true,record:false,background:false,...read('journeySettings')};
 let stops=[],editingGate=null, recorder=null, replay=null, checkingPack=false;
 let recover=Journey.deviation(), refreshRoute=null, rerouting=false, lastRequest=0;
 const voicePlan=VoicePlan.plan();
@@ -743,7 +743,7 @@ function setting(key,title,desc,redraw) {
     const choice=row('gear',title,desc,()=>{
         if(!save('journeySettings',{...prefs,[key]:!prefs[key]})) return;
         prefs[key]=!prefs[key];
-        if(key==='lowPower') atlas.power?.(prefs.lowPower);
+        if(key==='lowPower' || key==='adaptiveMap') atlas.power?.(prefs.lowPower,prefs.adaptiveMap);
         if(redraw) redraw();else update();
     },'Tắt');
     function update() {
@@ -892,7 +892,8 @@ function optionsPanel() {
     setting('avoidHighways','Hạn chế đường cao tốc','Ưu tiên của ô tô qua Valhalla.');
     setting('noSteps','Tránh cầu thang','Dùng khi tìm đường đi bộ ngoại tuyến.');
     setting('lessTurns','Ưu tiên ít rẽ','Xếp hạng lại các tuyến cân bằng.');
-    setting('lowPower','Tiết kiệm pin','Giảm hoạt ảnh và chi tiết 4D/5D.');
+    setting('lowPower','Tiết kiệm pin','Giảm độ phân giải, dừng xoay và tắt hiệu ứng nổi 4D/5D.');
+    setting('adaptiveMap','Tự giảm chi tiết 4D/5D','Khi kéo bản đồ bị chậm liên tục. Đổi góc nhìn để thử lại mức chi tiết đầy đủ.');
     note('Ước tính nhiên liệu theo mức bạn nhập. Áp dụng cho xe cơ giới.');
     for(const [key,label,max] of [['litres','Lít / 100 km',99],['price','Giá mỗi lít (đ)',999999],['service','Nhắc sau số km',999999]]) {
         const field=element('input');field.type='number';field.min=0;field.max=max;field.step='any';
@@ -907,15 +908,17 @@ function optionsPanel() {
 }
 async function packages() {
     const id=dialog('Bản đồ ngoại tuyến');
-    note('Nền 2D giản lược, danh mục và lớp làn có sẵn trong app. Tìm tuyến đi bộ thử nghiệm ở khu vực trung tâm TP.HCM, Hà Nội và Đà Nẵng. Điểm ngoài vùng có thể chỉ có trục đường lớn.');
+    const here=Walk.region([selected.point]);
+    note((here?'Ghim trong vùng đi bộ '+Walk.labels[here]+'.':'Ghim ngoài vùng tính tuyến đi bộ.')+
+        ' Nền 2D giản lược, danh mục và lớp làn có sẵn. Chỉ tính tuyến đi bộ khi tất cả điểm ở cùng một trong 11 vùng trung tâm.');
     panel.append(row('map',Packs.offline?'Trở lại bản đồ trực tuyến':'Dùng nền ngoại tuyến','Tải lại bản đồ và đóng tuyến đang xem',()=>{
         if(tracking || checkingPack) return toast('Dừng hành trình hoặc chờ tải xong.');
         if(Packs.offline && !navigator.onLine) return toast('Hãy kết nối mạng trước.');
         if(save('offline',!Packs.offline)) PointPicker.action('reloadMap');
     }));
     note('Cập nhật dữ liệu riêng từ GitHub · © OpenStreetMap. Gói quanh ghim dùng ô bản đồ rộng khoảng 55 km. Tên tệp tải về cho biết vùng đã chọn.');
-    for(const [key,title] of [['saigon','TP.HCM'],['hanoi','Hà Nội'],['danang','Đà Nẵng'],['pin','Vùng quanh ghim'],['addresses','Số nhà và hẻm'],['traffic','Biển, camera và lối vào']]) {
-        panel.append(row('layers',title,key==='addresses'?'Chỉ mục số nhà toàn quốc':key==='traffic'?'Dữ liệu giao thông và cổng':'Địa điểm, làn đường'+(key==='pin'?'':' và mạng đi bộ'),
+    for(const [key,title] of [['pin','Vùng quanh ghim'],['addresses','Số nhà và hẻm'],['traffic','Biển, camera và lối vào'],...Object.entries(Walk.labels)]) {
+        panel.append(row('layers',title,key==='addresses'?'Chỉ mục số nhà toàn quốc':key==='traffic'?'Dữ liệu giao thông và cổng':'Địa điểm, làn đường'+(key==='pin' && !here?'':' và mạng đi bộ'),
             async()=>{
                 if(checkingPack) return toast('Đang tải một gói khác.');
                 const token=dialog(title);
@@ -1080,6 +1083,7 @@ let manualEnd=null;
 async function routesFor(start,via,vehicle,priority,controller,status,forceLocal=false) {
     const end=selected.point, points=[start.point,...via.map(i=>i.point),end];
     const local=Walk.region(points);
+    if((forceLocal || Packs.offline) && (!local || vehicle!=='foot')) throw Error('outside walking area');
     const providers=Packs.offline || forceLocal?[]:vehicle==='car' && (prefs.avoidTolls||prefs.avoidHighways)?['Valhalla']:Trips.providers(vehicle,priority);
     for(const provider of providers) {
         if(controller.signal.aborted) break;
@@ -1097,7 +1101,7 @@ async function routesFor(start,via,vehicle,priority,controller,status,forceLocal
         } catch(_) { /* Only retry a compatible profile. */ }
     }
     if(vehicle==='foot' && local && !controller.signal.aborted) {
-        status('Đang tìm đường đi bộ trên máy…');
+        status('Đang tìm đường đi bộ tại '+Walk.labels[local]+'…');
         const text=(await Packs.get('walk_'+local+'.json').catch(()=>null))?.text;
         if(controller.signal.aborted) throw Error('cancelled');
         return new Promise((resolve,reject)=>{
@@ -1135,7 +1139,12 @@ async function plan(start,local=false) {
     } catch(_) {
         if(id!==panelID) return;
         dialog('Chưa tìm được tuyến');
-        note(Packs.offline || mode==='foot' && prefs.offlineWalk?'Ngoại tuyến chỉ hỗ trợ đi bộ tại ba vùng trung tâm. Chọn điểm gần đường có kết nối hoặc dùng tuyến đã lưu.':'Kiểm tra mạng và chọn lại điểm gần đường hơn.');
+        const within=Walk.region([start.point,...stops.map(s=>s.point),selected.point]);
+        const offline=Packs.offline || local || mode==='foot' && prefs.offlineWalk;
+        note(!offline?'Kiểm tra mạng và chọn lại điểm gần đường hơn.':
+            mode!=='foot'?'Ngoại tuyến chỉ hỗ trợ tính mới tuyến đi bộ.':
+            within?'Chưa có lối đi bộ kết nối trong vùng '+Walk.labels[within]+'. Hãy kiểm tra các điểm dừng và tùy chọn cầu thang.':
+                'Cần tất cả điểm trong cùng vùng trung tâm. Khu vực hỗ trợ gồm '+Object.values(Walk.labels).join(', ')+'.');
         panel.append(button('Chọn lại điểm đi','route',planner,'wide primary'),button('Tuyến đã lưu','save',library,'wide'));
     }
 }
@@ -1547,7 +1556,7 @@ window.deviceFix = (lat,lon,speed,accuracy,previewAlong=null) => {
     }
     $('viewport').classList.add('live');
     const target=turn && turn.at && !turn.ambiguous && accuracy<=15 && turn.gap<=7 ? turn.at : point;
-    glide(target,turn);
+    if(!document.hidden) glide(target,turn);
     clearTimeout(staleTimer);
     staleTimer=setTimeout(()=>{ if (tracking) {fix.speed=-1; fix.accuracy=999; guide(fix);} },6000);
     if (!loadingAlerts && (!alerts || alerts.mode!==route?.mode || Roads.distance(alertCenter,point)>650 || Date.now()-loadedAt>180000)
@@ -1619,6 +1628,13 @@ $('sound').onclick=()=>{
 window.pauseFollow=()=>{
     if (tracking) { following=false; $('locate').classList.add('recenter'); }
 };
+document.addEventListener('visibilitychange',()=>{
+    if(document.hidden) cancelAnimationFrame(motion);
+    else if(tracking && fix) {
+        markerPoint=null;
+        glide(fix.point,fix.turn);
+    }
+});
 function glide(point,turn) {
     cancelAnimationFrame(motion);
     const from=markerPoint, start=performance.now();
@@ -1789,7 +1805,7 @@ window.initExplore = (lat,lon,active,localFix) => {
     const point=[lon,lat], previous=read('selection');
     selected=previous.point && same(previous,{point}) ? previous : place(point);
     window.mockChanged(active,localFix);
-    atlas.power?.(prefs.lowPower);
+    atlas.power?.(prefs.lowPower,prefs.adaptiveMap);
     const move=window.trackPoint;
     window.trackPoint=(y,x)=>{
         move(y,x);

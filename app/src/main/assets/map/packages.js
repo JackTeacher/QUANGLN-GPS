@@ -5,7 +5,10 @@ const Packs=(()=>{
     const path='/app/src/main/assets/map/';
     let offline=!navigator.onLine;
     try {offline=offline || localStorage.getItem('offline')==='true';} catch(_) { /* Use Android connectivity. */ }
-    const regions={saigon:[106.68,10.77],hanoi:[105.84,21.03],danang:[108.21,16.06]};
+    function areaCenter(region) {
+        const area=Walk.areas[region];
+        return area?[(area[0]+area[2])/2,(area[1]+area[3])/2]:null;
+    }
     let db,processing=false;
     function open() {
         return db || (db=new Promise((resolve,reject)=>{
@@ -57,7 +60,7 @@ const Packs=(()=>{
     function keys(region,point,files) {
         if(region==='addresses') return Array.from({length:32},(_,i)=>'vn/a'+i+'.json');
         if(region==='traffic') return ['traffic.json','signs.json','walk_gates.json'];
-        const [x,y]=regions[region] || point;
+        const [x,y]=areaCenter(region) || point;
         const list=[];
         for(let a=Math.floor((x-.12)*2);a<=Math.floor((x+.12)*2);a++)
             for(let b=Math.floor((y-.12)*2);b<=Math.floor((y+.12)*2);b++)
@@ -65,7 +68,8 @@ const Packs=(()=>{
                     const key='vn/'+type+a+'_'+b+'.json';
                     if(files[key]) list.push(key);
                 }
-        if(regions[region]) list.push('walk_'+region+'.json');
+        const walk=region==='pin'?Walk.region([point]):region;
+        if(Walk.areas[walk]) list.push('walk_'+walk+'.json');
         return list;
     }
     async function inspect(region,point) {
@@ -124,6 +128,7 @@ const Packs=(()=>{
         new MutationObserver(colors).observe(document.documentElement,{attributes:true,attributeFilter:['class']});
         group.getLayers().push(new ol.layer.Vector({source:vector,style:(f,res)=>{
             const name=res<4?f.get('title'):'',rank=f.get('rank'),id=rank+'|'+name;
+            if(!styles.has(id) && styles.size>=512) styles.delete(styles.keys().next().value);
             if(!styles.has(id)) styles.set(id,new ol.style.Style({
                 stroke:new ol.style.Stroke({color:palette[rank],width:1+rank*1.45}),
                 text:name?new ol.style.Text({placement:'line',text:name,font:'12px sans-serif',
@@ -145,6 +150,7 @@ const Packs=(()=>{
                 if(id!==sequence) return;
                 for(const road of Vietnam.segments(rows,p,radius)) add(road.line,road.name,2);
                 const key=z>=15 && Walk.region([p]);
+                if(!key || key!==area) {area=null;graph=null;}
                 if(key) {
                     const data=key===area?graph:await read('walk_'+key+'.json');
                     if(id!==sequence) return;
@@ -159,7 +165,12 @@ const Packs=(()=>{
                 loaded();
             } catch(_) {showMessage('Chưa có nền khu vực này.',false);}
         }
-        map.on('moveend',update);update();
+        let timer;
+        map.on('moveend',()=>{
+            clearTimeout(timer);
+            timer=setTimeout(update,100);
+        });
+        update();
     }
     return {offline,read,inspect,install,rollback,get,keys,layer};
 })();

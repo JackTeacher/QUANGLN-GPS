@@ -3,3 +3,5 @@ gradlew text eol=lf
 *.bat text eol=crlf
 *.jar binary
 app/src/main/assets/map/vendor/* linguist-vendored
+# Data-only updates verify the byte length and SHA-256 of each Git blob.
+app/src/main/assets/map/**/*.json text eol=lf

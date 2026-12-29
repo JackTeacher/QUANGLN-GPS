@@ -83,6 +83,33 @@ async function check(browser,offline) {
     await page.click('#search');
     assert.equal(await page.getByText('Việt Nam · trên máy',{exact:true}).getAttribute('aria-pressed'),'true');
     assert.ok(!requests.some(url=>url.includes('photon')));
+    if(offline) {
+        await page.locator('.lookup [aria-label="Quay lại"]').click();
+        await page.evaluate(()=>window.mapPicked([107.596622,16.464781]));
+        await click('Chỉ đường');await click('Đi bộ');await click('Chọn điểm đi trên bản đồ');
+        await page.evaluate(()=>window.mapPicked([107.586938,16.464452]));
+        await page.locator('#summary').filter({hasText:'Ngoại tuyến'}).waitFor();
+        assert.ok(!requests.some(url=>url.includes('openstreetmap.de')));
+        // Local fixtures only, with the same digest checks and storage path as GitHub downloads.
+        await page.route('https://raw.githubusercontent.com/JackTeacher/QUANGLN-GPS/main/app/src/main/assets/map/**',
+            route=>route.fulfill({path:path.join(root,route.request().url().split('/assets/map/').pop())}));
+        await page.evaluate(async()=>{
+            for(const [name,[w,s,e,n]] of Object.entries(Walk.areas)) {
+                for(const region of [name,'pin']) {
+                    const pack=await Packs.inspect(region,[(w+e)/2,(s+n)/2]);
+                    if(!pack.names.includes('walk_'+name+'.json')) throw Error(name);
+                }
+            }
+            for(const region of ['addresses','traffic','hue']) {
+                const pack=await Packs.inspect(region,[107.586938,16.464452]);
+                await Packs.install(pack,()=>{});
+                const key=pack.names.at(-1);
+                if(!(await Packs.get(key))) throw Error('install '+region);
+                await Packs.rollback();
+                if(await Packs.get(key)) throw Error('rollback '+region);
+            }
+        });
+    }
     assert.deepEqual(errors,[]);
     await page.close();
     console.log('Browser UI passed, offline =',offline);

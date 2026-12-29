@@ -8,6 +8,7 @@
 
 | Phiên bản | Mã Android | Trạng thái |
 | --- | --- | --- |
+| 1.6.2 | 26 | Đi bộ ngoại tuyến và hiệu năng |
 | 1.6.1 | 25 | Giọng Việt và cảnh báo |
 | 1.6.0 | 24 | Quản lý nhiều xe |
 | 1.5.9 | 23 | Số nhà, hẻm và cổng vào |
@@ -49,11 +50,19 @@ Vào **Thiết lập → Cảnh báo tốc độ** hoặc chọn âm thanh trư�
 
 Ứng dụng đánh giá lại mỗi lần cập nhật vị trí, hủy lời nhắc cũ và hạn chế lặp cùng cảnh báo trong 90 giây. Vượt tốc độ vẫn dùng chu kỳ riêng. Cần kiểm tra giọng và âm lượng khi xe đang dừng. Chất lượng âm thanh còn phụ thuộc máy và thiết bị Bluetooth.
 
+## Đi bộ ngoại tuyến và hiệu năng · 1.6.2
+
+Trong **Hành trình → Bản đồ ngoại tuyến**, kiểm tra vùng của ghim. Khi mất mạng, chọn **Đi bộ** với điểm đầu, các điểm dừng và đích trong cùng một vùng trung tâm có đường kết nối. Có 11 vùng thử nghiệm gồm TP.HCM, Hà Nội, Đà Nẵng, Hải Phòng, Huế, Nha Trang, Đà Lạt, Vũng Tàu, Cần Thơ, Buôn Ma Thuột và Biên Hòa. Phạm vi mỗi vùng nằm trong [build_walk.py](tools/build_walk.py). Tính tuyến mới cho xe vẫn cần mạng.
+
+**Tự giảm chi tiết 4D/5D** được bật sẵn. Khi kéo bản đồ liên tục bị chậm, ứng dụng giảm độ phân giải và ẩn các hiệu ứng nặng. Đổi góc nhìn để thử lại. **Tiết kiệm pin** có thể bật riêng. Chưa đo pin, RAM hay nhiệt độ trên điện thoại.
+
+Dùng cùng bản trích xuất Geofabrik Việt Nam ngày 25/12/2026 với chỉ mục địa chỉ. Tạo lại bằng `python tools/build_walk.py vietnam-latest.osm.pbf` rồi `python tools/package_map.py`. Chạy `node tests/offline.test.js` để kiểm tra một cặp điểm mỗi vùng, đường một chiều, cầu thang và phản ứng khi tốc độ vẽ giảm.
+
 ## Tiện ích từ bản 1.5.8
 
 - Trong **Tìm địa điểm**, chọn **Việt Nam · trên máy** trước khi gõ. Nhập tối thiểu 3 ký tự, chẳng hạn `cho ben thanh`. Ứng dụng đọc danh mục khi cần và nhớ chế độ tìm. Danh sách gồm tối đa 30 kết quả trong nhóm khớp nhất, xếp từ gần đến xa theo đường thẳng. Dữ liệu trên máy có thể thiếu tên, địa chỉ hoặc số nhà. Chế độ này áp dụng cho tìm kiếm. Bản đồ nền và tính tuyến có cài đặt mạng riêng.
 - Mở **Đã lưu → Chỗ đỗ xe**. Lưu một điểm bằng GPS thật với sai số báo về tối đa 25 m hoặc dùng ghim thủ công. Ghi tầng và ô đỗ. Lúc quay lại, mở **Tìm xe đã đỗ** rồi đo khoảng cách. Cần bấm đo lại sau khi di chuyển. Hướng địa lý và khoảng cách đường thẳng không thể hiện lối đi, vật cản hoặc độ cao. Chọn **Đã lấy xe** để xóa.
-- Trong **Đã lưu → Dữ liệu cá nhân**, kiểm tra dung lượng sáu nhóm, tắt lưu mục gần đây hoặc chọn nhóm cần xóa. Ghim đang chọn, bản sao ở nhóm khác, tùy chọn và tệp GPX đã xuất vẫn còn. GPX rút gọn giữ đoạn liên tục dài nhất ngoài hai vùng 200 m. Vẫn có thể nhận ra lộ trình.
+- Trong **Đã lưu → Dữ liệu cá nhân**, kiểm tra dung lượng bảy nhóm, tắt lưu mục gần đây hoặc chọn nhóm cần xóa. Ghim đang chọn, bản sao ở nhóm khác, tùy chọn và tệp GPX đã xuất vẫn còn. GPX rút gọn giữ đoạn liên tục dài nhất ngoài hai vùng 200 m. Vẫn có thể nhận ra lộ trình.
 
 Xem [đánh giá và kế hoạch kiểm chứng](docs/DANH-GIA-1.5.8.md). Chạy `python tools/audit_map.py` để đối chiếu các số liệu và `node tests/personal.test.js` để kiểm tra tiện ích.
 
@@ -76,7 +85,7 @@ Mở **Hành trình** trên bản đồ hoặc **Đã lưu → Hành trình củ
 - Khi mô phỏng tuyến, mở **Các bước** để tạm dừng, thay tốc độ, tua đến lượt rẽ, thử mất GPS hoặc dừng mô phỏng ở đèn. Dừng 5 giây là kịch bản thử, không thể hiện pha đèn thực.
 - **Bản đồ ngoại tuyến** dùng nền giản lược theo các đường đã có dữ liệu. Đi bộ thử nghiệm trong các khung trung tâm ghi trong [build_walk.py](tools/build_walk.py). Điểm ghim có thể cách nút đường tới 80 m. Bản thử chưa kiểm tra hết vỉa hè, lối qua đường và hạn chế theo giờ. Đối chiếu điều kiện thực tế trước khi đi. Xe cơ giới vẫn cần mạng để tính tuyến mới. Không có nguồn giao thông trực tiếp.
 - Khi tải thêm gói, máy đọc danh mục và các tệp JSON từ nhánh main trên GitHub, đối chiếu dung lượng và SHA-256 của từng tệp rồi thay dữ liệu bằng một giao dịch IndexedDB. Lưu một lần khôi phục. Tên ô tải tiết lộ vùng đã chọn. Mở lại ứng dụng để toàn bộ bộ nhớ đệm dùng gói mới. Cập nhật gói không thay APK.
-- Chạy `node tests/journey.test.js` để kiểm tra thuật toán, ba vùng đi bộ và mã kiểm tra các gói. Các kiểm thử này không thay thế chạy thử thực địa.
+- Chạy `node tests/journey.test.js` để kiểm tra thuật toán, ba vùng đi bộ ban đầu và mã kiểm tra các gói. Các kiểm thử này không thay thế chạy thử thực địa.
 
 ## Kiểm tra tuyến và làn từ bản 1.5.4
 

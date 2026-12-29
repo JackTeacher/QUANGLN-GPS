@@ -9,7 +9,15 @@ DEST = Path(__file__).resolve().parents[1] / 'app/src/main/assets/map'
 AREAS = {
     'saigon': [106.632, 10.736, 106.726, 10.812],
     'hanoi': [105.801, 20.995, 105.877, 21.061],
-    'danang': [108.179, 16.035, 108.25, 16.095]
+    'danang': [108.179, 16.035, 108.25, 16.095],
+    'haiphong': [106.644,20.821,106.738,20.889],
+    'hue': [107.548,16.427,107.636,16.502],
+    'nhatrang': [109.153,12.202,109.223,12.288],
+    'dalat': [108.405,11.906,108.481,11.98],
+    'vungtau': [107.053,10.323,107.122,10.407],
+    'cantho': [105.736,10,105.817,10.08],
+    'buonmathuot': [107.99,12.642,108.085,12.724],
+    'bienhoa': [106.78,10.925,106.886,10.99]
 }
 ALLOW = {'footway','pedestrian','residential','living_street','steps','tertiary','secondary',
          'unclassified','path','service','primary'}
