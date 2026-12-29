@@ -8,6 +8,7 @@
 
 | Phiên bản | Mã Android | Trạng thái |
 | --- | --- | --- |
+| 1.6.1 | 25 | Giọng Việt và cảnh báo |
 | 1.6.0 | 24 | Quản lý nhiều xe |
 | 1.5.9 | 23 | Số nhà, hẻm và cổng vào |
 | 1.5.8 | 22 | Tìm toàn quốc trên máy, chỗ đỗ xe, quản lý dữ liệu cá nhân |
@@ -41,6 +42,12 @@ Chỉ mục `vn/a0.json` đến `vn/a31.json` và `walk_gates.json` được t�
 Vào **Hành trình → Xe của tôi** để thêm xe, nhập số km trên công-tơ-mét, lần bảo dưỡng trước và chu kỳ. Mỗi loại phương tiện có thể chọn một xe đang dùng. Mở **Chỉ đường** để đổi xe hoặc dùng định mức chung. Khi bật ghi hành trình, chuyến GPS thật từ 20 m được cộng vào xe. Kiểm tra và điều chỉnh theo đồng hồ xe khi cần. Dữ liệu mô phỏng không được cộng.
 
 Dự toán theo định mức tách riêng với khoản chi thực tế. Khoản **Bảo dưỡng** đặt lại chu kỳ theo km đã ghi. Xóa hồ sơ không xóa nhật ký chuyến đi, xóa nhật ký không xóa hồ sơ xe. Các khoản chi và hồ sơ lưu cục bộ.
+
+## Giọng Việt và cảnh báo · 1.6.1
+
+Vào **Thiết lập → Cảnh báo tốc độ** hoặc chọn âm thanh trước khi dẫn đường. Chế độ **Giọng Việt** dùng giọng trên máy. Tắt **Đọc hướng rẽ** để chỉ nghe cảnh báo. **Chỉ dẫn ngắn** bỏ tên đường và lượt rẽ thứ hai. **Nhắc rẽ sớm** tăng khoảng cách nhắc lần đầu theo tốc độ. **Giảm lời nhắc phụ** hạn chế thông báo ít cấp thiết. Đèn tín hiệu chỉ có vị trí, không có trạng thái trực tiếp.
+
+Ứng dụng đánh giá lại mỗi lần cập nhật vị trí, hủy lời nhắc cũ và hạn chế lặp cùng cảnh báo trong 90 giây. Vượt tốc độ vẫn dùng chu kỳ riêng. Cần kiểm tra giọng và âm lượng khi xe đang dừng. Chất lượng âm thanh còn phụ thuộc máy và thiết bị Bluetooth.
 
 ## Tiện ích từ bản 1.5.8
 

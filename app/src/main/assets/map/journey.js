@@ -17,12 +17,12 @@ const Journey=(()=>{
             return true;
         };
     }
-    function speech(turn,speed,accuracy,spoken) {
+    function speech(turn,speed,accuracy,spoken,early=false) {
         if(!turn || turn.off || turn.ambiguous || accuracy>20) return;
         if(turn.arrived) return spoken.has('arrive')?null:{key:'arrive',text:'Bạn đã đến gần điểm đích.'};
         const step=turn.step;
         if(!step || step.kind==='depart' || turn.next<6) return;
-        const range=Math.max(45,Math.min(350,Math.max(0,speed)*5));
+        const range=Math.max(early?65:45,Math.min(early?450:350,Math.max(0,speed)*(early?7:5)));
         if(turn.next>range) return;
         const near=turn.next<=Math.max(15,speed*1.35);
         const key=step.along+':'+(near?'now':'soon');

@@ -3,6 +3,11 @@
 Các phiên bản được xếp từ mới đến cũ. Mã Android (`versionCode`) dùng để xác định thứ tự cập nhật khi cài APK.
 Bạn có thể đối chiếu các bản đã phát hành tại [GitHub Releases](https://github.com/JackTeacher/QUANGLN-GPS/releases).
 
+## 1.6.1 — Mã Android 25
+
+- Sắp thứ tự lời nhắc theo tốc độ, khoảng cách, lượt rẽ sắp đến và loại cảnh báo. Ưu tiên cảnh báo vượt tốc độ, hủy chỉ dẫn đã qua hoặc khi vị trí không còn tin cậy.
+- Thêm nhắc sớm, chỉ dẫn ngắn, giảm lời nhắc phụ và tùy chọn âm báo vị trí đèn tín hiệu. Đọc gộp hai thao tác gần nhau khi đủ điều kiện.
+
 ## 1.6.0 — Mã Android 24
 
 - Thêm Xe của tôi với hồ sơ ô tô, xe máy, định mức nhiên liệu, công-tơ-mét và mốc bảo dưỡng từng xe.

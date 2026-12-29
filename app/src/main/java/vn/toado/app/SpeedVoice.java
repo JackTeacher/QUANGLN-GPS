@@ -79,7 +79,9 @@ final class SpeedVoice {
 
     void guide(String message) {
         if (closed || message.isEmpty() || message.length() > 180) return;
-        if (pending != null || (ready && engine.isSpeaking())) return;
+        // The navigation scheduler already checked priority and the current fix.
+        // Flush an older prompt instead of dropping an urgent turn silently.
+        stop();
         pending = message.replaceAll("[\\p{Cntrl}<>]", " ");
         sequence++;
         prepare();
@@ -116,7 +118,9 @@ final class SpeedVoice {
         sequence++;
         pending = null;
         main.removeCallbacks(timeout);
-        if (ready) engine.stop();
+        if (ready) {
+            try { engine.stop(); } catch (RuntimeException ignored) { ready = false; failed = true; }
+        }
         if (tone != null) tone.stopTone();
     }
 
