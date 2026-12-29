@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 root=Path(__file__).resolve().parents[1]/'app/src/main/assets/map'
-files=sorted([*root.glob('vn/[prs][0-9]*.json'), *root.glob('walk_*.json'),root/'traffic.json',root/'signs.json'])
+files=sorted([*root.glob('vn/[aprs][0-9]*.json'), *root.glob('walk_*.json'),root/'traffic.json',root/'signs.json'])
 manifest={}
 for path in files:
     data=path.read_bytes().replace(b'\r\n', b'\n')

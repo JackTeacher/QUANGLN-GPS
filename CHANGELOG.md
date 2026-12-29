@@ -3,6 +3,11 @@
 Các phiên bản được xếp từ mới đến cũ. Mã Android (`versionCode`) dùng để xác định thứ tự cập nhật khi cài APK.
 Bạn có thể đối chiếu các bản đã phát hành tại [GitHub Releases](https://github.com/JackTeacher/QUANGLN-GPS/releases).
 
+## 1.5.9 — Mã Android 23
+
+- Thêm 70.751 bản ghi số nhà từ OpenStreetMap Việt Nam, gồm 3.749 số dạng hẻm. Đối chiếu số có chữ, dấu gạch chéo và dạng “số 2A hẻm 18”.
+- Ưu tiên cổng đã đánh dấu và lối trùng địa chỉ. Phân biệt tâm công trình, điểm số nhà và vị trí ước tính. Cho phép cập nhật gói địa chỉ riêng.
+
 ## 1.5.8 — Mã Android 22
 
 - Thêm tìm kiếm **Việt Nam · trên máy** theo tên, danh mục và địa chỉ có sẵn. Hỗ trợ gõ không dấu, ưu tiên đúng cụm từ và sắp theo khoảng cách trong nhóm phù hợp nhất.

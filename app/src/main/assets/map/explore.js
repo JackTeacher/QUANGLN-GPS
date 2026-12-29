@@ -311,6 +311,7 @@ function search(from=false,simulation=false,chooseStop=null) {
     const list=element('div','suggestions');
     const status=element('div','lookupStatus');
     status.setAttribute('role','status');
+    const findNumber=Addresses.lookup(path=>Packs.read(path));
     let nationwide=read('searchScope')==='national',directory;
     const regions=element('div','searchRegions');
     const nearbyTab=button(Packs.offline?'Vùng lân cận':'Gần bạn & trực tuyến',null,()=>region(false));
@@ -409,7 +410,7 @@ function search(from=false,simulation=false,chooseStop=null) {
     function checkElsewhere(text) {
         list.append(row('map','Đối chiếu trên Google Maps ↗','Chỉ gửi từ khóa khi bạn nhấn vào đây',()=>PointPicker.searchMap(text)));
     }
-    function refresh(immediate=false) {
+    function refresh(immediate=false,checked=false) {
         clearTimeout(timer);
         const current=++seq;
         if (abort) abort.abort();
@@ -424,6 +425,24 @@ function search(from=false,simulation=false,chooseStop=null) {
             if (from || simulation || chooseStop) list.firstChild.remove();
             if (read('recent').length) list.append(button('Xóa lịch sử',null,()=>{save('recent',[]); refresh();},'wide'));
             status.textContent=nationwide?'Tìm tên địa điểm trên máy · Nhập ít nhất 3 ký tự.':Packs.offline?'Tìm trên thiết bị.':'Khi gõ, từ khóa và vị trí gần đúng được gửi đến Photon.';
+            return;
+        }
+        const numbers=Addresses.parse(text);
+        if(numbers && !checked) {
+            show([]);
+            status.textContent='Đang kiểm tra số nhà và hẻm trên máy…';
+            timer=setTimeout(async()=>{
+                const hits=await findNumber(numbers).catch(()=>[]);
+                if(panelID!==id || current!==seq) return;
+                const gates=local.filter(i=>i.gate && Trips.fold(i.name)===Trips.fold(text));
+                const matches=hits.filter(i=>nationwide || Roads.distance(center,i.point)<50000);
+                const personal=read('saved').filter(i=>i.gate && i.gateFor && matches.some(m=>Roads.distance(m.point,i.gateFor)<10));
+                const preferred=[...gates,...personal];
+                if(matches.length || preferred.length) {
+                    show(Trips.nearest(preferred.length?preferred:matches,center,30));
+                    status.textContent=preferred.length?'Cổng bạn đã đánh dấu':'Khớp số và tên đường · Kiểm tra lối vào · © OpenStreetMap';
+                } else refresh(immediate,true);
+            },immediate?0:120);
             return;
         }
         if(nationwide) {
@@ -888,8 +907,8 @@ async function packages() {
         if(save('offline',!Packs.offline)) PointPicker.action('reloadMap');
     }));
     note('Cập nhật dữ liệu riêng từ GitHub · © OpenStreetMap. Gói quanh ghim dùng ô bản đồ rộng khoảng 55 km. Tên tệp tải về cho biết vùng đã chọn.');
-    for(const [key,title] of [['saigon','TP.HCM'],['hanoi','Hà Nội'],['danang','Đà Nẵng'],['pin','Vùng quanh ghim'],['traffic','Biển, camera và lối vào']]) {
-        panel.append(row('layers',title,key==='traffic'?'Dữ liệu giao thông và cổng':'Địa điểm, làn đường'+(key==='pin'?'':' và mạng đi bộ'),
+    for(const [key,title] of [['saigon','TP.HCM'],['hanoi','Hà Nội'],['danang','Đà Nẵng'],['pin','Vùng quanh ghim'],['addresses','Số nhà và hẻm'],['traffic','Biển, camera và lối vào']]) {
+        panel.append(row('layers',title,key==='addresses'?'Chỉ mục số nhà toàn quốc':key==='traffic'?'Dữ liệu giao thông và cổng':'Địa điểm, làn đường'+(key==='pin'?'':' và mạng đi bộ'),
             async()=>{
                 if(checkingPack) return toast('Đang tải một gói khác.');
                 const token=dialog(title);
@@ -1185,17 +1204,14 @@ async function gates() {
     try {
         const data=await Packs.read('walk_gates.json');
         if(panelID!==id) return;
-        const items=[],[x,y]=selected.point.map(n=>Math.floor(n*20));
+        const rows=[],[x,y]=selected.point.map(n=>Math.floor(n*20));
         for(let i=x-1;i<=x+1;i++) for(let j=y-1;j<=y+1;j++)
-            for(const [a,b,name] of data[i+','+j] || []) {
-                const point=[a/1e6,b/1e6],gap=Roads.distance(selected.point,point);
-                if(gap<=350) items.push({name,point,gap,address:coord(point)});
-            }
-        for(const item of items.sort((a,b)=>a.gap-b.gap).slice(0,15))
-            panel.append(row('pin',item.name,item.address,()=>select(item),km(item.gap)));
+            rows.push(...(data[i+','+j] || []));
+        const items=Addresses.gates(selected,rows,read('saved'));
+        for(const item of items) panel.append(row('pin',item.name,item.address,()=>select(item),km(item.gap)));
         if(!items.length) note('Chưa có lối vào được ghi nhận.');
         panel.append(button('Tự đánh dấu cổng','pin',markGate,'wide primary'));
-    } catch(_) {if(id===panelID)note('Chưa có dữ liệu.');}
+    } catch(_) {if(id===panelID){note('Chưa có dữ liệu.');panel.append(button('Tự đánh dấu cổng','pin',markGate,'wide primary'));}}
 }
 function markGate() {
     if(mocking) return toast('Dừng phiên giả lập trước khi chỉnh cổng.');
@@ -1738,8 +1754,8 @@ function fines() {
 window.mapNotice=toast;
 window.mapPicked = (p,item=place(p)) => {
     if(editingGate) {
-        const entry={name:editingGate.name,point:p,address:'Cổng đã chỉnh trên máy · '+coord(p),gate:true};
-        if(save('saved',[entry,...read('saved').filter(i=>!i.gate || i.name!==entry.name)])) select(entry);
+        const entry={name:editingGate.name,point:p,gateFor:editingGate.point,address:'Cổng đã chỉnh trên máy · '+coord(p),gate:true};
+        if(save('saved',[entry,...read('saved').filter(i=>!i.gate || i.name!==entry.name || (i.gateFor && Roads.distance(i.gateFor,entry.gateFor)>10))])) select(entry);
         return;
     }
     if (picking) { atlas.pin(selected.point); plan(item); }

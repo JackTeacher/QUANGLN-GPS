@@ -31,7 +31,6 @@ def build(source):
     areas = {a:dict(nodes=[],ways=[],bounds=b) for a,b in AREAS.items()}
     indices=defaultdict(dict)
     blocked=set()
-    gates=defaultdict(list)
     objects=osmium.FileProcessor(source).with_locations('sparse_mem_array')
     for obj in objects.with_filter(osmium.filter.KeyFilter('barrier','highway','access','foot','entrance')):
         t=obj.tags
@@ -41,9 +40,6 @@ def build(source):
                 'barrier' in t and t.get('barrier') not in ('entrance','bollard','cycle_barrier','kerb') and t.get('foot')!='yes'):
                 if area(x,y):
                     blocked.add(obj.id)
-            elif t.get('entrance') in ('main','yes','staircase','secondary') or t.get('barrier')=='gate':
-                gates[f'{int(x*20)},{int(y*20)}'].append([round(x*1e6),round(y*1e6),
-                    t.get('name:vi') or t.get('name') or ('Lối chính' if t.get('entrance')=='main' else 'Lối vào')])
         if not obj.is_way() or not walkable(t) or len(obj.nodes)<2:
             continue
         first=obj.nodes[0]
@@ -73,7 +69,7 @@ def build(source):
                 graph['nodes'].append([round(n.lon*1e6),round(n.lat*1e6)])
             run.append(index[n.ref])
         emit()
-    for name,data in {**areas,'gates':gates}.items():
+    for name,data in areas.items():
         p=DEST/('walk_'+name+'.json')
         p.write_text(json.dumps(data,separators=(',',':'),ensure_ascii=False),encoding='utf8')
         print(name,p.stat().st_size,len(data.get('nodes',[])),len(data.get('ways',[])))

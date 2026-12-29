@@ -55,6 +55,7 @@ const Packs=(()=>{
         } finally {clearTimeout(timer);}
     }
     function keys(region,point,files) {
+        if(region==='addresses') return Array.from({length:32},(_,i)=>'vn/a'+i+'.json');
         if(region==='traffic') return ['traffic.json','signs.json','walk_gates.json'];
         const [x,y]=regions[region] || point;
         const list=[];
