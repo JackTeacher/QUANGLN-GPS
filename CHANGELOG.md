@@ -3,6 +3,12 @@
 Các phiên bản được xếp từ mới đến cũ. Mã Android (`versionCode`) dùng để xác định thứ tự cập nhật khi cài APK.
 Bạn có thể đối chiếu các bản đã phát hành tại [GitHub Releases](https://github.com/JackTeacher/QUANGLN-GPS/releases).
 
+## 1.6.0 — Mã Android 24
+
+- Thêm Xe của tôi với hồ sơ ô tô, xe máy, định mức nhiên liệu, công-tơ-mét và mốc bảo dưỡng từng xe.
+- Đổi xe khi lập tuyến, ước tính chi phí theo xe đang chọn. Ghi khoản đổ nhiên liệu, bảo dưỡng và chi khác, xem tổng tháng hoặc toàn bộ.
+- Khi bật ghi hành trình thật, cộng quãng đường vào hồ sơ xe được chọn lúc bắt đầu chuyến.
+
 ## 1.5.9 — Mã Android 23
 
 - Thêm 70.751 bản ghi số nhà từ OpenStreetMap Việt Nam, gồm 3.749 số dạng hẻm. Đối chiếu số có chữ, dấu gạch chéo và dạng “số 2A hẻm 18”.

@@ -8,6 +8,7 @@
 
 | Phiên bản | Mã Android | Trạng thái |
 | --- | --- | --- |
+| 1.6.0 | 24 | Quản lý nhiều xe |
 | 1.5.9 | 23 | Số nhà, hẻm và cổng vào |
 | 1.5.8 | 22 | Tìm toàn quốc trên máy, chỗ đỗ xe, quản lý dữ liệu cá nhân |
 | 1.5.7 | 21 | Đối chiếu tuyến, làn trước giao lộ và giới hạn tốc độ trên máy |
@@ -34,6 +35,12 @@ Nhánh `main` có thể có tính năng mới hơn APK công khai. Các bản tr
 Nhập số nhà và tên đường trong **Tìm địa điểm**. Tab lân cận đối chiếu số nhà trong 50 km, tab Việt Nam dùng toàn bộ chỉ mục. Chạm tên địa điểm → **Lối vào gần ghim** để xem cổng trong 350 m hoặc tự đánh dấu. Luôn kiểm tra quyền đi qua cổng. Tọa độ tâm công trình và vị trí nội suy không xác định được cửa vào thực tế.
 
 Chỉ mục `vn/a0.json` đến `vn/a31.json` và `walk_gates.json` được tạo bằng `python tools/build_addresses.py vietnam-latest.osm.pbf`, cùng bản trích xuất Geofabrik Việt Nam 25/12/2026, © OpenStreetMap contributors, ODbL 1.0. Sau khi dựng lại chạy `python tools/package_map.py`.
+
+## Quản lý nhiều xe · 1.6.0
+
+Vào **Hành trình → Xe của tôi** để thêm xe, nhập số km trên công-tơ-mét, lần bảo dưỡng trước và chu kỳ. Mỗi loại phương tiện có thể chọn một xe đang dùng. Mở **Chỉ đường** để đổi xe hoặc dùng định mức chung. Khi bật ghi hành trình, chuyến GPS thật từ 20 m được cộng vào xe. Kiểm tra và điều chỉnh theo đồng hồ xe khi cần. Dữ liệu mô phỏng không được cộng.
+
+Dự toán theo định mức tách riêng với khoản chi thực tế. Khoản **Bảo dưỡng** đặt lại chu kỳ theo km đã ghi. Xóa hồ sơ không xóa nhật ký chuyến đi, xóa nhật ký không xóa hồ sơ xe. Các khoản chi và hồ sơ lưu cục bộ.
 
 ## Tiện ích từ bản 1.5.8
 

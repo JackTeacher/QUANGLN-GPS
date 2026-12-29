@@ -644,6 +644,8 @@ window.laneDetails=item=>{
 };
 const preferences={smart:'Cân bằng',short:'Ngắn nhất',traffic:'Nhanh nhất',eco:'Tiết kiệm'};
 let alternatives=[], routeStatus='';
+const garage=garageUI({read,save,dialog,panel,element,button,row,pair,note,toast,busy:()=>tracking || !!pendingFix});
+let tripVehicle=null;
 function planner() {
     stopGPS(); render();
     dialog('Chỉ đường');
@@ -655,6 +657,10 @@ function planner() {
     }
     panel.append(bar);
     const motor=Trips.motor(mode);
+    if(motor) {
+        const vehicle=garage.current(mode);
+        panel.append(row(mode,vehicle?vehicle.name:'Chọn xe',vehicle?garage.due(vehicle):'Định mức chung · Thêm hồ sơ riêng',()=>garage.list(mode,planner)));
+    }
     if (mode!=='transit') {
         const keys=motor?['smart','short','traffic','eco']:['smart','short'];
         const order=element('div','priorities');
@@ -723,7 +729,7 @@ function routeList() {
     note(routeStatus);
     for (const [i,r] of alternatives.entries()) {
         const label=(i===0?'Đề xuất':('Tuyến '+(i+1)))+' · '+km(r.distance)+' · '+time(r.duration);
-        panel.append(row('route',label,Math.max(0,r.steps.length-2)+' bước · '+(i===0?'Đứng đầu theo ưu tiên':Math.round((r.duration-alternatives[0].duration)/60)+' phút / '+Math.round(r.distance-alternatives[0].distance)+' m so với đề xuất')+(Trips.motor(r.mode)?' '+Journey.tripCost(r.distance,prefs):''),()=>chooseRoute(origin,r),
+        panel.append(row('route',label,Math.max(0,r.steps.length-2)+' bước · '+(i===0?'Đứng đầu theo ưu tiên':Math.round((r.duration-alternatives[0].duration)/60)+' phút / '+Math.round(r.distance-alternatives[0].distance)+' m so với đề xuất')+(Trips.motor(r.mode)?' '+Journey.tripCost(r.distance,garage.current(r.mode)||prefs):''),()=>chooseRoute(origin,r),
             r===route?'Đang chọn':''));
     }
     panel.append(button('Đổi phương tiện hoặc ưu tiên','map',planner,'wide'));
@@ -837,7 +843,7 @@ function privacyPanel() {
     const amount=n=>n<1024?n+' B':n<1048576?Math.ceil(n/1024)+' KB':(n/1048576).toFixed(2).replace('.',',')+' MB';
     const card=element('div','tripCard');
     card.append(element('small','','DỮ LIỆU TRÊN MÁY'),element('strong','',amount(groups.reduce((s,g)=>s+g.bytes,0))),
-        element('span','','Dung lượng ước tính của 6 nhóm bên dưới'));
+        element('span','','Dung lượng ước tính của 7 nhóm bên dưới'));
     panel.append(card);
     setting('privateHistory','Không lưu mục gần đây','Áp dụng cho lần chọn địa điểm tiếp theo. Ghim cuối vẫn được nhớ.');
     setting('record','Ghi hành trình GPS thật','Tắt để ngừng lưu các chuyến mới.');
@@ -866,7 +872,8 @@ function dashboard() {
     card.append(element('small','','QUANGLN GPS  ·  NHẬT KÝ TRÊN MÁY'),element('strong','',km(total)),
         element('span','',all.length+' chuyến · '+(prefs.record?'Đang bật ghi khi dẫn đường':'Ghi hành trình đang tắt')));
     panel.append(card);
-    panel.append(parkingShortcut(),row('shield','Dữ liệu cá nhân','Dung lượng, quyền riêng tư và xóa theo nhóm',privacyPanel),
+    panel.append(row('car','Xe của tôi',garage.data().vehicles.length+' xe · Nhiên liệu, chi phí và bảo dưỡng',()=>garage.list()),
+        parkingShortcut(),row('shield','Dữ liệu cá nhân','Dung lượng, quyền riêng tư và xóa theo nhóm',privacyPanel),
         row('route','Tuyến đã lưu',read('itineraries').length+' tuyến · Xem lại không cần mạng',library),
         row('map','Bản đồ ngoại tuyến',Packs.offline?'Đang dùng dữ liệu trên máy':'Gói địa điểm, làn đường, biển báo',packages),
         row('clock','Nhật ký & bảo dưỡng','Thống kê, chi phí, xuất GPX',()=>journal(7)),
@@ -1002,10 +1009,11 @@ function journal(days) {
     if(frequent?.length>=2) {
         note('Cặp điểm đi và đến thường gặp · '+frequent.length+' lần · Trung bình '+time(sum('seconds',frequent)/frequent.length)+' di chuyển theo nhật ký.');
     }
-    const cost=Journey.tripCost(sum('distance',entries.filter(t=>Trips.motor(t.mode))),prefs);
-    if(cost) note(cost+' · Theo mức đã nhập');
+    const motorTrips=entries.filter(t=>Trips.motor(t.mode));
+    const costs=motorTrips.map(t=>t.vehicleId?t.estimate:Garage.cost(t.distance,prefs)).filter(Number.isFinite);
+    if(costs.length) note('Ước tính '+Math.round(costs.reduce((a,b)=>a+b,0)).toLocaleString('vi-VN')+' đ · '+costs.length+'/'+motorTrips.length+' chuyến có định mức');
     if(prefs.service) panel.append(row('gear',serviceMetres>=prefs.service*1000?'Đã tới mốc bảo dưỡng':'Mốc bảo dưỡng',
-        km(serviceMetres)+' / '+prefs.service+' km · Ô tô và xe máy',()=>{
+        km(serviceMetres)+' / '+prefs.service+' km · Tất cả xe trong nhật ký',()=>{
             dialog('Đặt lại mốc bảo dưỡng?');
             note('Đã ghi '+km(serviceMetres)+' từ lần đặt lại trước, kể cả số km cộng dồn khi nhật ký vượt 20 chuyến. Đặt lại sẽ tính từ bây giờ và giữ các chuyến đã lưu.');
             panel.append(pair('actions',button('Hủy',null,()=>journal(days)),button('Đặt lại','gear',()=>{
@@ -1017,7 +1025,7 @@ function journal(days) {
         },'Đặt lại'));
     if(!entries.length) note('Bật Lưu hành trình GPS thật trong Tùy chọn hành trình. Các bản ghi mô phỏng không được tính.');
     for(const e of entries) panel.append(row(iconFor(e.mode),new Date(e.started).toLocaleString('vi-VN'),
-        km(e.distance)+' · '+time(e.seconds)+' · Cao nhất '+Math.round(e.max)+' km/h',()=>{
+        (garage.data().vehicles.find(v=>v.id===e.vehicleId)?.name || '')+' '+km(e.distance)+' · '+time(e.seconds)+' · Cao nhất '+Math.round(e.max)+' km/h',()=>{
             dialog('Chuyến đi · '+km(e.distance));
             note('GPX chứa tọa độ cá nhân. Bản rút gọn giữ đoạn liên tục dài nhất ngoài bán kính 200 m từ hai đầu. Vẫn có thể nhận ra lộ trình.');
             panel.append(row('play','Phát lại','Mô phỏng trên máy',()=>openTrack(e.points,'Vệt đã ghi',e.mode)),
@@ -1405,6 +1413,8 @@ function locate(mode) {
     if (mode==='follow') {
         dialog(route ? 'Bắt đầu dẫn đường' : 'Cảnh báo khi di chuyển');
         note(Packs.offline?'Dùng GPS thật và dữ liệu đã lưu.':'GPS thật · Gửi tọa độ vùng lân cận đến Overpass để tìm cảnh báo.');
+        const vehicle=garage.current(route?.mode);
+        if(vehicle) note(vehicle.name+' · '+garage.due(vehicle)+'. Khi bật ghi hành trình, số km được cộng vào xe này.');
         if(route && !Packs.offline) setting('auto','Tự tính lại tuyến','Gửi vị trí mới khi xác nhận lệch tuyến.');
         setting('background','Tiếp tục khi tắt màn hình','Hiện thông báo để dừng phiên.');
         setting('record','Ghi hành trình riêng','Lưu tối đa 20 chuyến trên thiết bị.');
@@ -1424,9 +1434,17 @@ function stopGPS() {
     if(manualEnd) manualEnd();
     if(recorder) {
         const entry=recorder.result();
-        if(entry.distance>=20 && entry.points.length>1)
-            save('tracks',Journey.updateJournal(read('tracks'),entry,prefs.lastService));
-        recorder=null;
+        if(entry.distance>=20 && entry.points.length>1) {
+            if(tripVehicle) {
+                entry.vehicleId=tripVehicle.id;
+                entry.estimate=Garage.cost(entry.distance,tripVehicle);
+            }
+            if(save('tracks',Journey.updateJournal(read('tracks'),entry,prefs.lastService)) && tripVehicle) {
+                const next=Garage.trip(garage.data(),tripVehicle.id,entry.mode,entry.distance);
+                if(!save('garage',next)) toast('Chuyến đã lưu. Cần cập nhật km của xe bằng tay.');
+            }
+        }
+        recorder=null;tripVehicle=null;
     }
     refreshRoute?.abort();refreshRoute=null;rerouting=false;
     recover=Journey.deviation();spoken.clear();passed=0;replay=null;
@@ -1509,7 +1527,10 @@ window.deviceFix = (lat,lon,speed,accuracy,previewAlong=null) => {
     if(!previewing) {
         if(refreshRoute && (!turn?.off || turn.uncertain)) {refreshRoute.abort();refreshRoute=null;rerouting=false;}
         if(turn?.off && turn.uncertain && audioMode==='voice') PointPicker.action('silence');
-        if(mode==='follow' && prefs.record) recorder=Journey.recorder(route?.mode||'gps',Date.now());
+        if(mode==='follow' && prefs.record) {
+            tripVehicle=garage.current(route?.mode);
+            recorder=Journey.recorder(route?.mode||'gps',Date.now());
+        }
         recorder?.add(point,speed,accuracy,Date.now());
         if(turn && !turn.off && !turn.ambiguous && accuracy<=15 && turn.gap<=10)
             for(const step of route.steps) if(step.via && step.along<=turn.along+6 && Roads.distance(step.point,point)<25) passed=Math.max(passed,step.via);

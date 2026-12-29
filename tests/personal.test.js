@@ -16,7 +16,7 @@ assert.equal(P.bearing(point(109),5,spot).direction,null);
 assert.equal(P.bearing(point(190),45,spot),null);
 const raw={saved:'[1,2]',parkingSpot:JSON.stringify(spot),tracks:'[]',other:'secret'};
 const inventory=P.inventory({getItem:key=>raw[key]||null});
-assert.equal(inventory.length,6);
+assert.equal(inventory.length,7);
 assert.equal(inventory.find(g=>g.key==='parkingSpot').bytes,Buffer.byteLength(raw.parkingSpot));
 assert.equal(inventory.find(g=>g.key==='saved').count,2);
 assert.equal(inventory.find(g=>g.key==='tracks').count,0);

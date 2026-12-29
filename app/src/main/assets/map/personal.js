@@ -102,13 +102,13 @@ const Personal=(()=>{
         const direction=['Bắc','Đông Bắc','Đông','Đông Nam','Nam','Tây Nam','Tây','Tây Bắc'][Math.round(angle/45)%8];
         return {metres,direction:metres>uncertainty?direction:null,uncertainty};
     }
-    const groups={recent:'Lịch sử địa điểm',saved:'Địa điểm và cổng đã lưu',parkingSpot:'Chỗ đỗ xe',
+    const groups={garage:'Hồ sơ xe và chi phí',recent:'Lịch sử địa điểm',saved:'Địa điểm và cổng đã lưu',parkingSpot:'Chỗ đỗ xe',
         tracks:'Nhật ký hành trình',itineraries:'Tuyến đã lưu',reports:'Ghi chú bản đồ'};
     function inventory(storage) {
         return Object.entries(groups).map(([key,title])=>{
             const raw=storage.getItem(key);
             let count=raw?1:0;
-            try {const value=JSON.parse(raw);if(Array.isArray(value)) count=value.length;} catch(_) { /* Still allow removal. */ }
+            try {const value=JSON.parse(raw);if(Array.isArray(value)) count=value.length;else if(key==='garage' && value?.vehicles) count=value.vehicles.length;} catch(_) { /* Still allow removal. */ }
             return {key,title,count,bytes:raw?new Blob([raw]).size:0};
         });
     }
